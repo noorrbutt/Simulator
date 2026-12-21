@@ -5,7 +5,12 @@
     var models = new[] { ("mm1", "M/M/1"), ("mms", "M/M/c"), ("mg1", "M/G/1"), ("gg1", "G/G/1"), ("mgs", "M/G/c"), ("ggs", "G/G/c") };
     var dists = new[] { ("exponential", "Exponential"), ("gamma", "Gamma"), ("normal", "Normal"), ("uniform", "Uniform") };
     var formats = new[] { ("params", "Distribution parameters"), ("var", "Mean + variance"), ("cv", "Mean + CV^2") };
+    var units = new[] { ("sec", "Seconds"), ("min", "Minutes"), ("hr", "Hours") };
+    var shown = i.ShowUnit == "same" ? i.Unit : i.ShowUnit;
+    var k = TimeUnits.Factor(i.Unit, shown);
     var selects = new[] {
+        ("Unit", "Time unit of the values you type", i.Unit, units),
+        ("ShowUnit", "Show results in", i.ShowUnit, new[] { ("same", "Same as typed"), units[0], units[1], units[2] }),
         ("Model", "Select model", i.Model, models),
         ("ArrivalDist", "Arrival time distribution", i.ArrivalDist, dists),
         ("ServiceDist", "Service time distribution", i.ServiceDist, dists),
@@ -17,7 +22,7 @@
     {
         <div id="box@(name)">
             <label class="sel">@label</label>
-            <select name="@name" id="@name" class="form-select" onchange="show(true)">
+            <select name="@name" id="@name" class="form-select" onchange="show(this.id != 'ShowUnit')">
                 @foreach (var (v, text) in options)
                 {
                     <option value="@v" selected="@(v == value)">@text</option>
@@ -46,22 +51,22 @@
 else if (m != null)
 {
 <pre class="mt-3">
-Lambda (per min)        = @m.Lambda.ToString("F4")
-Mu (per min, per server)= @m.Mu.ToString("F4")
+Lambda (per @shown)        = @((m.Lambda / k).ToString("F4"))
+Mu (per @shown, per server)= @((m.Mu / k).ToString("F4"))
 Utilization rho         = @m.Rho.ToString("F4")
 Idle proportion         = @((1 - m.Rho).ToString("F4"))
 P0                      = @(m.P0?.ToString("F4") ?? "-")
 P(customer waits)       = @(m.ProbWait?.ToString("F4") ?? "-")
-Inter-arrival variance  = @((m.Ca2 / (m.Lambda * m.Lambda)).ToString("F4"))
-Service variance        = @((m.Cs2 / (m.Mu * m.Mu)).ToString("F4"))
+Inter-arrival variance  = @((m.Ca2 / (m.Lambda * m.Lambda) * k * k).ToString("F4")) @(shown)^2
+Service variance        = @((m.Cs2 / (m.Mu * m.Mu) * k * k).ToString("F4")) @(shown)^2
 Ca^2                    = @m.Ca2.ToString("F4")
 Cs^2                    = @m.Cs2.ToString("F4")
-Lq                      = @m.Lq.ToString("F4")
-L                       = @m.L.ToString("F4")
-Wq (min)                = @m.Wq.ToString("F4")
-W (min)                 = @m.W.ToString("F4")
+Lq (customers)          = @m.Lq.ToString("F4")
+L (customers)           = @m.L.ToString("F4")
+Wq (@shown)                = @((m.Wq * k).ToString("F4"))
+W (@shown)                 = @((m.W * k).ToString("F4"))
 
-Average customer: waits @m.Wq.ToString("F2"), service @((1 / m.Mu).ToString("F2")), turnaround @m.W.ToString("F2") min
+Average customer: waits @((m.Wq * k).ToString("F4")), service @((k / m.Mu).ToString("F4")), turnaround @((m.W * k).ToString("F4")) @shown
 </pre>
 }
 
@@ -88,7 +93,8 @@ Average customer: waits @m.Wq.ToString("F2"), service @((1 / m.Mu).ToString("F2"
                                         : (rates ? "Service rate (mu)" : "Mean service time E[S]")];
             else if (format != "params") labels = [side + ": mean", side + (format == "var" ? ": variance" : ": CV^2")];
             else labels = { gamma: ["shape K", "scale theta"], normal: ["mean", "standard deviation"], uniform: ["minimum", "maximum"] }[dist].map(t => side + ": " + t);
-            $("lbl" + p + "1").textContent = labels[0];
+            const u = " (" + $("Unit").value + (exp && rates ? ", per unit" : "") + ")";
+            $("lbl" + p + "1").textContent = labels[0] + u;
             $("lbl" + p + "2").textContent = labels[1] || "";
             vis(p + "1", true);
             vis(p + "2", labels.length == 2);

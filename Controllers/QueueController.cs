@@ -42,29 +42,19 @@ namespace QueuingModelSimulator.Controllers
             return View(new QueuePageModel { Input = input, Result = info.Calculator.Calculate(p) });
         }
 
-        // load = true fills the boxes from the Zellbury CSV
         [HttpGet]
-        public IActionResult Simulation(bool load = false)
-        {
-            var page = new SimPageModel();
-            if (load)
-            {
-                DataSummary s = data.GetSummary("All", "All");
-                page.Input.Lambda = Math.Round(s.Lambda, 4);
-                page.Input.MeanService = Math.Round(1 / s.Mu, 4);
-                page.Input.Servers = 2;
-            }
-            return View(page);
-        }
+        public IActionResult Simulation() => View(new SimPageModel());
 
         [HttpPost]
         public IActionResult Simulation(SimInput input)
         {
             var page = new SimPageModel { Input = input };
-            if (input.Lambda < 0.002 || input.MeanService <= 0 || input.Servers < 1 || input.Servers > 30)
-                page.Error = "Enter a positive arrival rate and service time, and 1 to 30 counters.";
+            bool random = input.Source == "random";
+            if (input.Servers < 1 || input.Servers > 30 || input.Customers < 1 || input.Customers > 2000
+                || (random && (input.Lambda < 0.002 || input.MeanService <= 0)))
+                page.Error = "Use 1 to 30 counters, 1 to 2000 customers, and positive rate and service time.";
             else
-                page.Result = simulator.Run(input, new Random());
+                page.Result = simulator.Run(input, new Random(), data.Records());
             return View(page);
         }
     }

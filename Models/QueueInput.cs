@@ -14,6 +14,8 @@ namespace QueuingModelSimulator.Models
         public double? S1 { get; set; }
         public double? S2 { get; set; }
         public int? Servers { get; set; }
+        public string Unit { get; set; } = "min";        // unit of typed values: sec, min, hr
+        public string ShowUnit { get; set; } = "same";   // unit of results
     }
 
     // Simulation tab form
@@ -21,6 +23,9 @@ namespace QueuingModelSimulator.Models
     {
         public double Lambda { get; set; } = 1.29;        // customers per minute
         public double MeanService { get; set; } = 2.73;   // minutes
-        public int Servers { get; set; } = 5;
+        public int Servers { get; set; } = 2;
+        public string Source { get; set; } = "csv";       // csv or random
+        public int? Customers { get; set; }               // empty = all (csv) or 20 (random)
+        public string Unit { get; set; } = "min";         // unit of results
     }
 }

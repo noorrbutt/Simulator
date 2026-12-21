@@ -54,6 +54,16 @@ namespace QueuingModelSimulator.Services
             }
         }
 
+        // The real customers, day by day in arrival order. Times in minutes.
+        public List<(string Date, double Arrival, double? Service, double? Wait)> Records() =>
+            rows.OrderBy(r => r.Date).ThenBy(r => r.Arrival).Select(r =>
+            {
+                bool ok = r.WasServed && r.ServiceEnd > r.ServiceStart;
+                return (r.Date, r.Arrival.TotalMinutes,
+                    ok ? (double?)(r.ServiceEnd - r.ServiceStart).TotalMinutes : null,
+                    r.WasServed ? (double?)(r.ServiceStart - r.Arrival).TotalMinutes : null);
+            }).ToList();
+
         // List of dates for the dropdown
         public List<string> GetDays()
         {

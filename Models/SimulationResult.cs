@@ -4,6 +4,9 @@ namespace QueuingModelSimulator.Models
     {
         public int Number { get; set; }
         public int Server { get; set; }
+        public double? Gap { get; set; }            // inter-arrival time
+        public bool Estimated { get; set; }         // service missing in CSV
+        public double? RecordedWait { get; set; }   // wait written in CSV
         public double Arrival { get; set; }
         public double Start { get; set; }
         public double Service { get; set; }
@@ -29,5 +32,6 @@ namespace QueuingModelSimulator.Models
         public List<double[]> QueueSteps { get; set; } = new List<double[]>();
         public double TotalTime, AvgInterArrival, AvgService, Wq, W, Lq, L;
         public int Waited, MaxQueue;
+        public double Utilization;
     }
 }

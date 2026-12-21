@@ -1,39 +1,63 @@
 @model SimPageModel
-@{ var r = Model.Result; }
-<p>Multi-counter simulation: every counter has its own line (first come, first served). A new customer joins the line with the fewest people; ties go to the lowest-numbered counter. One customer is generated per cumulative Poisson table row. All times are in minutes.</p>
-<a class="btn btn-secondary w-100 mb-2" href="?load=true">Load Zellbury values</a>
+@{
+    var r = Model.Result;
+    var unit = Model.Input.Unit;
+    var k = TimeUnits.Factor("min", unit);
+    string T(double? v) => v.HasValue ? (v.Value * k).ToString(unit == "hr" ? "F4" : "F2") : "-";
+}
+<p>Every counter has its own line and a new customer joins the shortest one. <b>Our CSV</b> replays the real customers, so the results are the same on every run. <b>Random</b> creates new customers each time.</p>
 <form method="post">
-    <div class="row"><label class="col-md-6">Arrival rate of the whole shop (customers per minute)</label><div class="col-md-2"><input type="number" step="any" name="Lambda" value="@Model.Input.Lambda" class="form-control" /></div></div>
-    <div class="row"><label class="col-md-6">Mean service time per customer (minutes)</label><div class="col-md-2"><input type="number" step="any" name="MeanService" value="@Model.Input.MeanService" class="form-control" /></div></div>
-    <div class="row"><label class="col-md-6">Number of counters c (1 to 30), one line each</label><div class="col-md-2"><input type="number" name="Servers" value="@Model.Input.Servers" class="form-control" /></div></div>
-    <button class="btn btn-primary my-3">Run simulation</button>
+    <label>Customers from</label>
+    <select name="Source" id="Source" class="form-select" onchange="toggle()">
+        <option value="csv" selected="@(Model.Input.Source == "csv")">Our CSV (same results every run)</option>
+        <option value="random" selected="@(Model.Input.Source == "random")">Random</option>
+    </select>
+    <label>How many customers? (leave empty for all CSV rows; random uses 20)</label>
+    <input type="number" name="Customers" value="@Model.Input.Customers" class="form-control" />
+    <div id="randomBox">
+        <label>Arrival rate (customers per minute)</label><input type="number" step="any" name="Lambda" value="@Model.Input.Lambda" class="form-control" />
+        <label>Mean service time (minutes)</label><input type="number" step="any" name="MeanService" value="@Model.Input.MeanService" class="form-control" />
+    </div>
+    <label>Number of counters (1 to 30)</label><input type="number" name="Servers" value="@Model.Input.Servers" class="form-control" />
+    <label>Show times in</label>
+    <select name="Unit" class="form-select">
+        @foreach (var (value, text) in new[] { ("sec", "Seconds"), ("min", "Minutes"), ("hr", "Hours") })
+        {
+            <option value="@value" selected="@(Model.Input.Unit == value)">@text</option>
+        }
+    </select>
+    <button class="btn btn-primary w-100 mt-3">Run simulation</button>
 </form>
+<script>
+    function toggle() { document.getElementById("randomBox").style.display = document.getElementById("Source").value == "csv" ? "none" : ""; }
+    toggle();
+</script>
 @if (Model.Error != null) { <div class="alert alert-danger">@Model.Error</div> }
 @if (r != null)
 {
 <div class="stats">
     <div>Customers<b>@r.Customers.Count</b></div>
-    <div>Simulation time (min)<b>@r.TotalTime.ToString("F2")</b></div>
-    <div>Avg inter-arrival<b>@r.AvgInterArrival.ToString("F4")</b></div>
-    <div>Avg service<b>@r.AvgService.ToString("F4")</b></div>
-    <div>Avg wait Wq<b>@r.Wq.ToString("F4")</b></div>
-    <div>Avg turnaround W<b>@r.W.ToString("F4")</b></div>
+    <div>Total time (@unit)<b>@T(r.TotalTime)</b></div>
+    <div>Avg inter-arrival (@unit)<b>@T(r.AvgInterArrival)</b></div>
+    <div>Avg service (@unit)<b>@T(r.AvgService)</b></div>
+    <div>Avg wait Wq (@unit)<b>@T(r.Wq)</b></div>
+    <div>Avg in system W (@unit)<b>@T(r.W)</b></div>
     <div>Customers who waited<b>@r.Waited</b></div>
     <div>Queue length Lq<b>@r.Lq.ToString("F4")</b></div>
     <div>In system L<b>@r.L.ToString("F4")</b></div>
-    <div>Longest queue<b>@r.MaxQueue</b></div>
+    <div>Server utilization<b>@((r.Utilization * 100).ToString("F1"))%</b></div>
 </div>
-    <div class="box table-responsive"><table class="table table-sm table-hover mb-0">
-        <tr><th>Counter</th><th>Served</th><th>Busy time</th><th>Utilization</th><th>Busy % of time</th><th>Longest line</th></tr>
+<div class="box table-responsive"><table class="table table-sm table-hover mb-0">
+        <tr><th>Counter</th><th>Served</th><th>Busy time</th><th>Utilization</th><th>Share of work</th><th>Longest line</th></tr>
         @foreach (var s in r.Counters)
         {
-            <tr><td>@s.Number</td><td>@s.Served</td><td>@s.Busy.ToString("F2")</td><td>@s.Share.ToString("F4")</td><td>@s.BusyOfTime.ToString("F4")</td><td>@s.LongestLine</td></tr>
+            <tr><td>@s.Number</td><td>@s.Served</td><td>@T(s.Busy)</td><td>@((s.BusyOfTime * 100).ToString("F1"))%</td><td>@((s.Share * 100).ToString("F1"))%</td><td>@s.LongestLine</td></tr>
         }
     </table></div>
-    <p class="small mt-2">Utilization = counter's service time / total service time of all counters (adds up to 1).</p>
+    <p class="small mt-2">Utilization = busy time / total time. Share of work = the counter's part of all service (adds to 100%).</p>
 
     <div class="box">
-    <div style="height:@(70 + 40 * r.Counters.Count)px"><canvas id="gantt"></canvas></div></div>
+    <div style="overflow-x:auto"><div style="height:@(100 + 40 * r.Counters.Count)px; min-width:@(Math.Min(r.Customers.Count * 14, 12000))px"><canvas id="gantt"></canvas></div></div></div>
     <div class="box">
     <canvas id="queue" height="90"></canvas></div>
     <div class="box">
@@ -42,23 +66,25 @@
     <div class="box"><h6 class="fw-bold">Customer table</h6>
     <div style="max-height:320px; overflow:auto">
         <table class="table table-sm table-bordered">
-            <tr><th>#</th><th>Arrival</th><th>Counter</th><th>Start</th><th>Service</th><th>End</th><th>Wait</th><th>Turnaround</th></tr>
+            <tr><th>#</th><th>Inter-arrival</th><th>Arrival</th><th>Counter</th><th>Start</th><th>Service</th><th>End</th><th>Wq</th><th>W</th><th>Wq in CSV</th></tr>
             @foreach (var c in r.Customers)
             {
-                <tr><td>@c.Number</td><td>@c.Arrival.ToString("F2")</td><td>@c.Server</td><td>@c.Start.ToString("F2")</td><td>@c.Service.ToString("F2")</td><td>@c.End.ToString("F2")</td><td>@c.Wait.ToString("F2")</td><td>@c.Turnaround.ToString("F2")</td></tr>
+                <tr><td>@c.Number</td><td>@T(c.Gap)</td><td>@T(c.Arrival)</td><td>@c.Server</td><td>@T(c.Start)</td><td>@T(c.Service)@(c.Estimated ? "*" : "")</td><td>@T(c.End)</td><td>@T(c.Wait)</td><td>@T(c.Turnaround)</td><td>@T(c.RecordedWait)</td></tr>
             }
         </table>
     </div></div>
+    <p class="small">All times in @unit. * = no valid service time in the CSV, so the CSV average is used.</p>
 }
 
 @section Scripts {
 @if (r != null)
 {
 <script>
-    const jobs = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Customers.Select(c => new { n = c.Number, y = "Counter " + c.Server, x = new[] { c.Start, c.End } })));
-    const steps = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.QueueSteps.Select(s => new { x = s[0], y = s[1] })));
-    const share = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Counters.Select(c => Math.Round(c.Share * 100, 1))));
+    const jobs = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Customers.Select(c => new { n = c.Number, y = "Counter " + c.Server, x = new[] { c.Start * k, c.End * k } })));
+    const steps = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.QueueSteps.Select(s => new { x = s[0] * k, y = s[1] })));
+    const share = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Counters.Select(c => Math.Round(c.BusyOfTime * 100, 1))));
     Chart.defaults.color = "#000";
+    const unit = "@unit", average = @((r.Utilization * 100).ToString("F1"));
     const sky = "#87ceeb";
     const title = text => ({ display: true, text: text, font: { size: 16 } });
     const axis = (text, grid) => ({ title: { display: true, text: text }, border: { color: "#000", dash: grid ? [4, 3] : [] }, grid: { display: grid, color: "#ccc" } });
@@ -72,20 +98,20 @@
         type: "bar",
         data: { labels: share.map((v, k) => "Counter " + (k + 1)), datasets: [{ data: jobs, backgroundColor: sky, borderColor: "#000", borderWidth: 1, borderSkipped: false, grouped: false, barPercentage: 0.8 }] },
         options: { indexAxis: "y", maintainAspectRatio: false, ...options("Gantt Chart",
-            { type: "linear", min: 0, ...axis("Time (minutes)", true), ticks: { minRotation: 45 } }, axis("Counters", true)) },
-        plugins: [labelBars((ctx, bar, k) => ctx.fillText(jobs[k].n, Math.min(bar.x, bar.base) + 3, bar.y + 4))]
+            { type: "linear", min: 0, ...axis("Time (" + unit + ")", true), ticks: { minRotation: 45 } }, axis("Counters", true)) },
+        plugins: [labelBars((ctx, bar, k) => { if (Math.abs(bar.x - bar.base) > 16) ctx.fillText(jobs[k].n, Math.min(bar.x, bar.base) + 2, bar.y + 4); })]
     });
     new Chart(document.getElementById("queue"), {
         type: "line",
         data: { datasets: [{ data: steps, stepped: true, pointRadius: 0, borderColor: "#00f", borderWidth: 1, backgroundColor: sky, fill: true }] },
         options: options("Queue length over time",
-            { type: "linear", min: 0, ...axis("Time (minutes)", false) }, { beginAtZero: true, suggestedMax: 1, ...axis("Customers in queue", false) })
+            { type: "linear", min: 0, ...axis("Time (" + unit + ")", false) }, { beginAtZero: true, suggestedMax: 1, ...axis("Customers in queue", false) })
     });
-    const bars = share.concat(100);
+    const bars = share.concat(average);
     new Chart(document.getElementById("util"), {
         type: "bar",
-        data: { labels: share.map((v, k) => "C" + (k + 1)).concat("Total"), datasets: [{ data: bars, backgroundColor: sky, borderColor: "#00f", borderWidth: 1, borderSkipped: false }] },
-        options: options("Utilization chart", axis("Counter", false), { min: 0, max: 110, ...axis("Share of service time (%)", false) }),
+        data: { labels: share.map((v, k) => "C" + (k + 1)).concat("Average"), datasets: [{ data: bars, backgroundColor: sky, borderColor: "#00f", borderWidth: 1, borderSkipped: false }] },
+        options: options("Utilization chart", axis("Counter", false), { min: 0, max: 110, ...axis("Busy share of total time (%)", false) }),
         plugins: [labelBars((ctx, bar, k) => ctx.fillText(bars[k].toFixed(1) + "%", bar.x - 15, bar.y - 5))]
     });
 </script>
