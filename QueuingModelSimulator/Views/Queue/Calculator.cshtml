@@ -1,0 +1,133 @@
+@model QueuePageModel
+@{
+    var i = Model.Input;
+    var m = Model.Result;
+    var models = new[] { ("mm1", "M/M/1"), ("mms", "M/M/c"), ("mg1", "M/G/1"), ("gg1", "G/G/1"), ("mgs", "M/G/c"), ("ggs", "G/G/c") };
+    var dists = new[] { ("exponential", "Exponential"), ("gamma", "Gamma"), ("normal", "Normal"), ("uniform", "Uniform") };
+    var formats = new[] { ("params", "Distribution parameters"), ("var", "Mean + variance"), ("cv", "Mean + CV^2") };
+    var selects = new[] {
+        ("Model", "Select model", i.Model, models),
+        ("ArrivalDist", "Arrival time distribution", i.ArrivalDist, dists),
+        ("ServiceDist", "Service time distribution", i.ServiceDist, dists),
+        ("ArrivalFormat", "Arrival input format", i.ArrivalFormat, formats),
+        ("ServiceFormat", "Service input format", i.ServiceFormat, formats) };
+}
+<form method="post">
+    @foreach (var (name, label, value, options) in selects)
+    {
+        <div id="box@(name)">
+            <label class="sel">@label</label>
+            <select name="@name" id="@name" class="form-select" onchange="show(true)">
+                @foreach (var (v, text) in options)
+                {
+                    <option value="@v" selected="@(v == value)">@text</option>
+                }
+            </select>
+        </div>
+    }
+    <input type="hidden" name="ExpMode" id="ExpMode" value="@i.ExpMode" />
+    <button type="button" id="mode" class="btn btn-secondary w-100 mt-3" onclick="flip()"></button>
+    <p id="info" class="mt-2"></p>
+    @foreach (var (name, value) in new[] { ("A1", i.A1), ("A2", i.A2), ("S1", i.S1), ("S2", i.S2), ("Servers", (double?)i.Servers) })
+    {
+        <div id="box@(name)">
+            <label id="lbl@(name)">Number of servers (c), a whole number from 1 to 200</label>
+            <input type="number" step="any" name="@name" value="@value" class="form-control" />
+        </div>
+    }
+    <button type="button" class="btn btn-secondary w-100 mt-3" onclick="randomFill()">Random values</button>
+    <button type="submit" class="btn btn-primary w-100 mt-3">Calculate</button>
+</form>
+
+@if (m != null && !m.IsStable)
+{
+    <div class="alert alert-danger mt-3">@(m.Lambda <= 0 || m.Mu <= 0 || m.Servers < 1 ? "Enter valid positive values in every box." : m.Message)</div>
+}
+else if (m != null)
+{
+<pre class="mt-3">
+Lambda (per min)        = @m.Lambda.ToString("F4")
+Mu (per min, per server)= @m.Mu.ToString("F4")
+Utilization rho         = @m.Rho.ToString("F4")
+Idle proportion         = @((1 - m.Rho).ToString("F4"))
+P0                      = @(m.P0?.ToString("F4") ?? "-")
+P(customer waits)       = @(m.ProbWait?.ToString("F4") ?? "-")
+Inter-arrival variance  = @((m.Ca2 / (m.Lambda * m.Lambda)).ToString("F4"))
+Service variance        = @((m.Cs2 / (m.Mu * m.Mu)).ToString("F4"))
+Ca^2                    = @m.Ca2.ToString("F4")
+Cs^2                    = @m.Cs2.ToString("F4")
+Lq                      = @m.Lq.ToString("F4")
+L                       = @m.L.ToString("F4")
+Wq (min)                = @m.Wq.ToString("F4")
+W (min)                 = @m.W.ToString("F4")
+
+Average customer: waits @m.Wq.ToString("F2"), service @((1 / m.Mu).ToString("F2")), turnaround @m.W.ToString("F2") min
+</pre>
+}
+
+@section Scripts {
+<script>
+    const $ = id => document.getElementById(id);
+    const vis = (name, on) => $("box" + name).style.display = on ? "" : "none";
+
+    function show(clear) {
+        const model = $("Model").value;
+        const general = { Arrival: model[0] == "g", Service: model[1] == "g" };
+        const rates = $("ExpMode").value == "rate";
+        let anyExp = false;
+        for (const side of ["Arrival", "Service"]) {
+            const p = side[0];
+            const dist = general[side] ? $(side + "Dist").value : "exponential";
+            const format = $(side + "Format").value;
+            const exp = dist == "exponential";
+            anyExp = anyExp || exp;
+            vis(side + "Dist", general[side]);
+            vis(side + "Format", !exp);
+            let labels;
+            if (exp) labels = [p == "A" ? (rates ? "Arrival rate (lambda)" : "Mean inter-arrival time E[A]")
+                                        : (rates ? "Service rate (mu)" : "Mean service time E[S]")];
+            else if (format != "params") labels = [side + ": mean", side + (format == "var" ? ": variance" : ": CV^2")];
+            else labels = { gamma: ["shape K", "scale theta"], normal: ["mean", "standard deviation"], uniform: ["minimum", "maximum"] }[dist].map(t => side + ": " + t);
+            $("lbl" + p + "1").textContent = labels[0];
+            $("lbl" + p + "2").textContent = labels[1] || "";
+            vis(p + "1", true);
+            vis(p + "2", labels.length == 2);
+        }
+        vis("Servers", model[2] == "s");
+        $("mode").style.display = anyExp ? "" : "none";
+        $("mode").textContent = rates ? "Input mode: Rates (lambda, mu) - click to switch to Times" : "Input mode: Times (E[A], E[S]) - click to switch to Rates";
+        $("info").textContent = { mm1: "Poisson arrivals, exponential service, one server.", mms: "Poisson arrivals, exponential service, c servers.",
+            mg1: "Poisson arrivals, general service.", gg1: "General arrivals and service (Marchal's approximation).",
+            mgs: "Poisson arrivals, general service, c servers.", ggs: "General arrivals and service, c servers." }[model];
+        if (clear) document.querySelectorAll("input[type=number]").forEach(e => e.value = "");
+    }
+    function flip() { $("ExpMode").value = $("ExpMode").value == "rate" ? "time" : "rate"; show(true); }
+    // Fills every visible box with valid random values (utilization stays between 0.4 and 0.9)
+    function randomFill() {
+        const rand = (min, max) => min + Math.random() * (max - min);
+        const set = (name, v) => document.querySelector("[name=" + name + "]").value = Number(v.toFixed(4));
+        const model = $("Model").value;
+        const c = model[2] == "s" ? Math.floor(rand(2, 6)) : 1;
+        if (c > 1) set("Servers", c);
+        const arrival = rand(2, 6);
+        const means = { Arrival: arrival, Service: rand(0.4, 0.9) * c * arrival };
+        const general = { Arrival: model[0] == "g", Service: model[1] == "g" };
+
+        for (const side of ["Arrival", "Service"]) {
+            const p = side[0], mean = means[side];
+            const dist = general[side] ? $(side + "Dist").value : "exponential";
+            const format = $(side + "Format").value;
+            let a = mean, b = null;
+            if (dist == "exponential") a = $("ExpMode").value == "rate" ? 1 / mean : mean;
+            else if (format == "cv") b = rand(0.1, 1);
+            else if (format == "var") b = mean * mean * rand(0.1, 1);
+            else if (dist == "gamma") { a = Math.floor(rand(2, 6)); b = mean / a; }
+            else if (dist == "normal") b = mean * rand(0.1, 0.3);
+            else { a = mean * rand(0.5, 0.8); b = 2 * mean - a; }
+            set(p + "1", a);
+            if (b !== null) set(p + "2", b);
+        }
+    }
+    show(false);
+</script>
+}

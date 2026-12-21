@@ -1,0 +1,93 @@
+@model SimPageModel
+@{ var r = Model.Result; }
+<p>Multi-counter simulation: every counter has its own line (first come, first served). A new customer joins the line with the fewest people; ties go to the lowest-numbered counter. One customer is generated per cumulative Poisson table row. All times are in minutes.</p>
+<a class="btn btn-secondary w-100 mb-2" href="?load=true">Load Zellbury values</a>
+<form method="post">
+    <div class="row"><label class="col-md-6">Arrival rate of the whole shop (customers per minute)</label><div class="col-md-2"><input type="number" step="any" name="Lambda" value="@Model.Input.Lambda" class="form-control" /></div></div>
+    <div class="row"><label class="col-md-6">Mean service time per customer (minutes)</label><div class="col-md-2"><input type="number" step="any" name="MeanService" value="@Model.Input.MeanService" class="form-control" /></div></div>
+    <div class="row"><label class="col-md-6">Number of counters c (1 to 30), one line each</label><div class="col-md-2"><input type="number" name="Servers" value="@Model.Input.Servers" class="form-control" /></div></div>
+    <button class="btn btn-primary my-3">Run simulation</button>
+</form>
+@if (Model.Error != null) { <div class="alert alert-danger">@Model.Error</div> }
+@if (r != null)
+{
+<div class="stats">
+    <div>Customers<b>@r.Customers.Count</b></div>
+    <div>Simulation time (min)<b>@r.TotalTime.ToString("F2")</b></div>
+    <div>Avg inter-arrival<b>@r.AvgInterArrival.ToString("F4")</b></div>
+    <div>Avg service<b>@r.AvgService.ToString("F4")</b></div>
+    <div>Avg wait Wq<b>@r.Wq.ToString("F4")</b></div>
+    <div>Avg turnaround W<b>@r.W.ToString("F4")</b></div>
+    <div>Customers who waited<b>@r.Waited</b></div>
+    <div>Queue length Lq<b>@r.Lq.ToString("F4")</b></div>
+    <div>In system L<b>@r.L.ToString("F4")</b></div>
+    <div>Longest queue<b>@r.MaxQueue</b></div>
+</div>
+    <div class="box table-responsive"><table class="table table-sm table-hover mb-0">
+        <tr><th>Counter</th><th>Served</th><th>Busy time</th><th>Utilization</th><th>Busy % of time</th><th>Longest line</th></tr>
+        @foreach (var s in r.Counters)
+        {
+            <tr><td>@s.Number</td><td>@s.Served</td><td>@s.Busy.ToString("F2")</td><td>@s.Share.ToString("F4")</td><td>@s.BusyOfTime.ToString("F4")</td><td>@s.LongestLine</td></tr>
+        }
+    </table></div>
+    <p class="small mt-2">Utilization = counter's service time / total service time of all counters (adds up to 1).</p>
+
+    <div class="box">
+    <div style="height:@(70 + 40 * r.Counters.Count)px"><canvas id="gantt"></canvas></div></div>
+    <div class="box">
+    <canvas id="queue" height="90"></canvas></div>
+    <div class="box">
+    <canvas id="util" height="90"></canvas></div>
+
+    <div class="box"><h6 class="fw-bold">Customer table</h6>
+    <div style="max-height:320px; overflow:auto">
+        <table class="table table-sm table-bordered">
+            <tr><th>#</th><th>Arrival</th><th>Counter</th><th>Start</th><th>Service</th><th>End</th><th>Wait</th><th>Turnaround</th></tr>
+            @foreach (var c in r.Customers)
+            {
+                <tr><td>@c.Number</td><td>@c.Arrival.ToString("F2")</td><td>@c.Server</td><td>@c.Start.ToString("F2")</td><td>@c.Service.ToString("F2")</td><td>@c.End.ToString("F2")</td><td>@c.Wait.ToString("F2")</td><td>@c.Turnaround.ToString("F2")</td></tr>
+            }
+        </table>
+    </div></div>
+}
+
+@section Scripts {
+@if (r != null)
+{
+<script>
+    const jobs = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Customers.Select(c => new { n = c.Number, y = "Counter " + c.Server, x = new[] { c.Start, c.End } })));
+    const steps = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.QueueSteps.Select(s => new { x = s[0], y = s[1] })));
+    const share = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Counters.Select(c => Math.Round(c.Share * 100, 1))));
+    Chart.defaults.color = "#000";
+    const sky = "#87ceeb";
+    const title = text => ({ display: true, text: text, font: { size: 16 } });
+    const axis = (text, grid) => ({ title: { display: true, text: text }, border: { color: "#000", dash: grid ? [4, 3] : [] }, grid: { display: grid, color: "#ccc" } });
+    const options = (heading, x, y) => ({ plugins: { legend: { display: false }, title: title(heading) }, scales: { x: x, y: y } });
+    const labelBars = write => ({ id: "labels", afterDatasetsDraw(chart) {
+        chart.ctx.fillStyle = "#000";
+        chart.getDatasetMeta(0).data.forEach((bar, k) => write(chart.ctx, bar, k));
+    } });
+
+    new Chart(document.getElementById("gantt"), {
+        type: "bar",
+        data: { labels: share.map((v, k) => "Counter " + (k + 1)), datasets: [{ data: jobs, backgroundColor: sky, borderColor: "#000", borderWidth: 1, borderSkipped: false, grouped: false, barPercentage: 0.8 }] },
+        options: { indexAxis: "y", maintainAspectRatio: false, ...options("Gantt Chart",
+            { type: "linear", min: 0, ...axis("Time (minutes)", true), ticks: { minRotation: 45 } }, axis("Counters", true)) },
+        plugins: [labelBars((ctx, bar, k) => ctx.fillText(jobs[k].n, Math.min(bar.x, bar.base) + 3, bar.y + 4))]
+    });
+    new Chart(document.getElementById("queue"), {
+        type: "line",
+        data: { datasets: [{ data: steps, stepped: true, pointRadius: 0, borderColor: "#00f", borderWidth: 1, backgroundColor: sky, fill: true }] },
+        options: options("Queue length over time",
+            { type: "linear", min: 0, ...axis("Time (minutes)", false) }, { beginAtZero: true, suggestedMax: 1, ...axis("Customers in queue", false) })
+    });
+    const bars = share.concat(100);
+    new Chart(document.getElementById("util"), {
+        type: "bar",
+        data: { labels: share.map((v, k) => "C" + (k + 1)).concat("Total"), datasets: [{ data: bars, backgroundColor: sky, borderColor: "#00f", borderWidth: 1, borderSkipped: false }] },
+        options: options("Utilization chart", axis("Counter", false), { min: 0, max: 110, ...axis("Share of service time (%)", false) }),
+        plugins: [labelBars((ctx, bar, k) => ctx.fillText(bars[k].toFixed(1) + "%", bar.x - 15, bar.y - 5))]
+    });
+</script>
+}
+}
