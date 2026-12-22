@@ -2,17 +2,66 @@ using QueuingModelSimulator.Models;
 
 namespace QueuingModelSimulator.Services
 {
-    // Every counter has its own line. A customer joins the shortest one.
+    // One engine used by all six simulators. Step 1 creates the customers,
+    // step 2 serves them (so "with" and "without" priority use the same customers).
     public class QueueSimulator
     {
-        public SimulationResult Run(SimInput input, Random random,
+        public List<SimCustomer> Create(SimInput input, QueueModelInfo model, QueueParameters p, Random random,
             List<(string Date, double Arrival, double? Service, double? Wait)> records)
         {
-            var r = new SimulationResult();
-            int c = input.Servers;
+            bool csv = input.Source == "csv";
+            int count = csv ? Math.Min(input.Customers ?? records.Count, records.Count) : input.Customers ?? 20;
+            double average = csv ? records.Where(x => x.Service.HasValue).Average(x => x.Service.Value) : 0;
+            // CSV priorities use a fixed seed so CSV results are the same on every run
+            var priority = csv ? new Random(1) : random;
+            var table = csv || model.ArrivalGeneral ? null : PoissonTable(1 / p.Lambda);
+            var list = new List<SimCustomer>();
+            double time = 0;
 
-            // Cumulative Poisson table of the mean inter-arrival time (1 / lambda)
-            double mean = 1 / input.Lambda, term = Math.Exp(-mean), sum = 0;
+            for (int i = 0; i < count; i++)
+            {
+                var c = new SimCustomer { Number = i + 1, Priority = priority.Next(1, input.Levels + 1) };
+                if (csv)
+                {
+                    var rec = records[i];
+                    if (i > 0 && rec.Date == records[i - 1].Date) c.Gap = rec.Arrival - records[i - 1].Arrival;
+                    c.Arrival = rec.Arrival;          // clock time, shifted per day in Serve
+                    c.Service = rec.Service ?? average;
+                    c.Estimated = !rec.Service.HasValue;
+                    c.RecordedWait = rec.Wait;
+                }
+                else
+                {
+                    if (i > 0)
+                    {
+                        if (table != null)            // M arrivals: class cumulative Poisson table
+                        {
+                            double u = random.NextDouble();
+                            int gap = table.FindIndex(x => u <= x);
+                            c.Gap = gap < 0 ? table.Count - 1 : gap;
+                        }
+                        else                          // G arrivals: chosen distribution
+                            c.Gap = DistributionHelper.NextTime(random, p.ArrivalDist, 1 / p.Lambda, p.ArrivalVar);
+                        time += c.Gap.Value;
+                    }
+                    c.Arrival = time;
+                    c.Service = DistributionHelper.NextTime(random, p.ServiceDist, 1 / p.Mu, p.ServiceVar);
+                }
+                list.Add(c);
+            }
+
+            if (csv)   // times count from each day's first arrival; Serve puts the days end to end
+                foreach (var day in list.GroupBy(c => records[c.Number - 1].Date))
+                {
+                    double first = day.First().Arrival;
+                    foreach (var c in day) { c.Arrival -= first; c.Day = day.Key; }
+                }
+            return list;
+        }
+
+        static List<double> PoissonTable(double mean)
+        {
+            double term = Math.Exp(-mean), sum = 0;
             var table = new List<double>();
             for (int k = 0; k < 2000 && sum < 1 - 1e-10; k++)
             {
@@ -20,90 +69,128 @@ namespace QueuingModelSimulator.Services
                 sum += term;
                 table.Add(sum);
             }
+            return table;
+        }
 
-            double time = 0;
-            double[] freeAt = new double[c];
-            int[] longest = new int[c];
-            bool csv = input.Source == "csv";
-            double average = csv ? records.Where(x => x.Service.HasValue).Average(x => x.Service.Value) : 0;
-            int count = csv ? Math.Min(input.Customers ?? records.Count, records.Count) : input.Customers ?? 20;
-            double offset = 0, dayStart = 0;
-
-            for (int i = 1; i <= count; i++)
+        // priority: none = first come first served, nonpre = next free counter takes the
+        // highest priority, pre = a higher priority also interrupts a lower one
+        public SimulationResult Serve(List<SimCustomer> source, int servers, bool separate, string priority)
+        {
+            var all = source.Select(c => new SimCustomer
             {
-                double? gapTime = null;
-                if (csv)
-                {
-                    var rec = records[i - 1];
-                    bool newDay = i == 1 || rec.Date != records[i - 2].Date;
-                    if (newDay)   // each day starts after the previous one has finished
-                    {
-                        offset = r.Customers.Count == 0 ? 0 : r.Customers.Max(x => x.End);
-                        dayStart = rec.Arrival;
-                    }
-                    else gapTime = rec.Arrival - records[i - 2].Arrival;
-                    time = offset + rec.Arrival - dayStart;
-                }
-                else if (i > 1)
-                {
-                    double u = random.NextDouble();
-                    int gap = table.FindIndex(x => u <= x);
-                    gapTime = gap < 0 ? table.Count - 1 : gap;
-                    time += gapTime.Value;
-                }
+                Number = c.Number, Day = c.Day, Arrival = c.Arrival, Service = c.Service, Gap = c.Gap,
+                Estimated = c.Estimated, RecordedWait = c.RecordedWait,
+                Priority = priority == "none" ? 0 : c.Priority, Remaining = c.Service, Start = -1
+            }).ToList();
 
-                // Shortest line (waiting + being served); ties go to the lowest number
-                int best = 0, fewest = int.MaxValue;
-                for (int s = 0; s < c; s++)
+            var r = new SimulationResult { Customers = all };
+            var busy = new SimCustomer[servers];
+            var lines = Enumerable.Range(0, separate ? servers : 1).Select(_ => new List<SimCustomer>()).ToArray();
+            var longest = new int[servers];
+            var changes = new List<(double T, int D)>();   // queue length changes
+            int next = 0;
+            double offset = 0, lastFinish = 0;
+
+            void Begin(int s, SimCustomer c, double now)
+            {
+                if (now > c.Since)
                 {
-                    int inLine = r.Customers.Count(x => x.Server == s + 1 && x.End > time);
-                    if (inLine < fewest) { fewest = inLine; best = s; }
+                    c.Wait += now - c.Since;
+                    changes.Add((c.Since, 1));
+                    changes.Add((now, -1));
                 }
-
-                var cust = new SimCustomer
-                {
-                    Number = i,
-                    Server = best + 1,
-                    Arrival = time,
-                    Start = Math.Max(time, freeAt[best]),
-                    Gap = gapTime,
-                    Service = csv ? records[i - 1].Service ?? average : -input.MeanService * Math.Log(1 - random.NextDouble()),
-                    Estimated = csv && !records[i - 1].Service.HasValue,
-                    RecordedWait = csv ? records[i - 1].Wait : null
-                };
-                freeAt[best] = cust.End;
-                r.Customers.Add(cust);
-
-                int waiting = r.Customers.Count(x => x.Server == best + 1 && x.Start > time);
-                longest[best] = Math.Max(longest[best], waiting);
+                if (c.Start < 0) c.Start = now;
+                c.Server = s + 1;
+                c.Since = now;
+                busy[s] = c;
             }
 
-            var all = r.Customers;
-            double end = all.Max(x => x.End), busy = all.Sum(x => x.Service);
+            void Stop(int s, double now)
+            {
+                var c = busy[s];
+                r.Segments.Add(new Segment(c.Number, s + 1, c.Since, now));
+                c.Remaining -= now - c.Since;
+                c.Since = now;
+                busy[s] = null;
+            }
+
+            while (next < all.Count || busy.Any(x => x != null))
+            {
+                // Next event: a counter finishes, or a customer arrives (finish first on a tie)
+                int done = -1;
+                double finish = double.MaxValue;
+                for (int s = 0; s < servers; s++)
+                    if (busy[s] != null && busy[s].Since + busy[s].Remaining < finish)
+                    { finish = busy[s].Since + busy[s].Remaining; done = s; }
+
+                // A new day starts only after the previous day has finished
+                bool newDay = next > 0 && next < all.Count && all[next].Day != all[next - 1].Day;
+                if (done >= 0 && (next >= all.Count || newDay || finish <= offset + all[next].Arrival))
+                {
+                    lastFinish = finish;
+                    busy[done].End = finish;
+                    Stop(done, finish);
+                    var line = lines[separate ? done : 0];
+                    if (line.Count > 0)
+                    {
+                        var c = line.OrderBy(x => x.Priority).ThenBy(x => x.Number).First();
+                        line.Remove(c);
+                        Begin(done, c, finish);
+                    }
+                    continue;
+                }
+
+                if (newDay) offset = lastFinish;
+                var cust = all[next++];
+                cust.Arrival += offset;
+                double now = cust.Arrival;
+                cust.Since = now;
+                // Separate lines: join the shortest one, ties go to the lowest number
+                int join = !separate ? 0 : Enumerable.Range(0, servers)
+                    .OrderBy(s => lines[s].Count + (busy[s] == null ? 0 : 1)).ThenBy(s => s).First();
+                var own = separate ? new[] { join } : Enumerable.Range(0, servers).ToArray();
+
+                int free = own.Where(s => busy[s] == null).DefaultIfEmpty(-1).First();
+                if (free >= 0) { Begin(free, cust, now); continue; }
+
+                if (priority == "pre")
+                {
+                    int low = own.OrderByDescending(s => busy[s].Priority).ThenByDescending(s => busy[s].Since).First();
+                    if (busy[low].Priority > cust.Priority)
+                    {
+                        var pushed = busy[low];
+                        Stop(low, now);
+                        pushed.Interrupted++;
+                        lines[join].Add(pushed);
+                        Begin(low, cust, now);
+                    }
+                    else lines[join].Add(cust);
+                }
+                else lines[join].Add(cust);
+                longest[join] = Math.Max(longest[join], lines[join].Count);
+            }
+
+            double end = all.Max(x => x.End), work = all.Sum(x => x.Service);
             r.TotalTime = end;
             r.AvgInterArrival = all.Where(x => x.Gap.HasValue).Select(x => x.Gap.Value).DefaultIfEmpty(0).Average();
-            r.Utilization = busy / (c * end);
+            r.Utilization = end > 0 ? work / (servers * end) : 0;
             r.AvgService = all.Average(x => x.Service);
             r.Wq = all.Average(x => x.Wait);
             r.W = all.Average(x => x.Turnaround);
-            r.Lq = all.Sum(x => x.Wait) / end;
-            r.L = all.Sum(x => x.Turnaround) / end;
-            r.Waited = all.Count(x => x.Wait > 0);
+            r.Lq = end > 0 ? all.Sum(x => x.Wait) / end : 0;
+            r.L = end > 0 ? all.Sum(x => x.Turnaround) / end : 0;
+            r.Waited = all.Count(x => x.Wait > 1e-9);
 
-            for (int s = 1; s <= c; s++)
+            for (int s = 1; s <= servers; s++)
             {
-                var mine = all.Where(x => x.Server == s).ToList();
-                double b = mine.Sum(x => x.Service);
-                r.Counters.Add(new CounterStat { Number = s, Served = mine.Count, Busy = b,
-                    Share = b / busy, BusyOfTime = b / end, LongestLine = longest[s - 1] });
+                double b = r.Segments.Where(x => x.Server == s).Sum(x => x.End - x.Start);
+                r.Counters.Add(new CounterStat { Number = s, Served = all.Count(x => x.Server == s), Busy = b,
+                    Share = work > 0 ? b / work : 0, BusyOfTime = end > 0 ? b / end : 0, LongestLine = longest[s - 1] });
             }
 
-            // +1 when a customer starts waiting, -1 when service starts
             int level = 0;
             r.QueueSteps.Add(new[] { 0.0, 0.0 });
-            foreach (var e in all.Where(x => x.Wait > 0)
-                .SelectMany(x => new[] { (T: x.Arrival, D: 1), (T: x.Start, D: -1) })
-                .OrderBy(x => x.T).ThenBy(x => x.D))
+            foreach (var e in changes.OrderBy(x => x.T).ThenBy(x => x.D))
             {
                 level += e.D;
                 r.MaxQueue = Math.Max(r.MaxQueue, level);

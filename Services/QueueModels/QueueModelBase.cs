@@ -40,11 +40,11 @@ namespace QueuingModelSimulator.Services.QueueModels
         // Each model writes its own formulas here
         protected abstract void Solve(QueueParameters p, QueueModelResult r);
 
-        // Once Wq (in HOURS) is known, the rest follows from Little's law
+        // Once Wq (in minutes) is known, the rest follows from Little's law
         protected void FillFromWq(QueueParameters p, QueueModelResult r, double wqHours)
         {
-            double wHours = wqHours + 1 / p.Mu;   // all in minutes   // W = Wq + service time
-            r.Wq = wqHours;                  // convert to minutes
+            double wHours = wqHours + 1 / p.Mu;   // W = Wq + service time
+            r.Wq = wqHours;                  
             r.W = wHours;
             r.Lq = p.Lambda * wqHours;            // Lq = lambda * Wq
             r.L = p.Lambda * wHours;              // L  = lambda * W

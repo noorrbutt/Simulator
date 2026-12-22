@@ -21,7 +21,7 @@ var app = builder.Build();
 app.UseStaticFiles();
 app.UseRouting();
 
-// URL pattern: /Queue/Model/mm1   or   /Queue/Simulator/ggs
+// URL pattern: /Queue/Calculator   or   /Queue/Simulation
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");

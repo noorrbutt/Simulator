@@ -5,36 +5,99 @@
     var k = TimeUnits.Factor("min", unit);
     string T(double? v) => v.HasValue ? (v.Value * k).ToString(unit == "hr" ? "F4" : "F2") : "-";
 }
-<p>Every counter has its own line and a new customer joins the shortest one. <b>Our CSV</b> replays the real customers, so the results are the same on every run. <b>Random</b> creates new customers each time.</p>
+<h4>Simulator</h4>
 <form method="post">
-    <label>Customers from</label>
-    <select name="Source" id="Source" class="form-select" onchange="toggle()">
-        <option value="csv" selected="@(Model.Input.Source == "csv")">Our CSV (same results every run)</option>
-        <option value="random" selected="@(Model.Input.Source == "random")">Random</option>
-    </select>
+    @{
+        var i = Model.Input;
+        var dists = new[] { ("exponential", "Exponential"), ("uniform", "Uniform"), ("gamma", "Gamma"), ("normal", "Normal") };
+        var selects = new[] {
+            ("Model", "Select model", i.Model, new[] { ("mm1", "M/M/1"), ("mms", "M/M/c"), ("mg1", "M/G/1"), ("gg1", "G/G/1"), ("mgs", "M/G/c"), ("ggs", "G/G/c") }),
+            ("Priority", "Priority", i.Priority, new[] { ("none", "Without priority"), ("nonpre", "With priority (non-preemptive)"), ("pre", "With priority (preemptive)") }),
+            ("Source", "Customers from", i.Source, new[] { ("csv", "Our CSV (same results every run)"), ("random", "Random") }),
+            ("ArrivalDist", "Arrival time distribution", i.ArrivalDist, dists),
+            ("ServiceDist", "Service time distribution", i.ServiceDist, dists),
+            ("Lines", "Waiting line", i.Lines, new[] { ("shared", "One shared line (same as the model)"), ("separate", "One line per counter (join shortest)") }),
+            ("Unit", "Show times in", i.Unit, new[] { ("sec", "Seconds"), ("min", "Minutes"), ("hr", "Hours") }) };
+    }
+    @foreach (var (name, label, value, options) in selects)
+    {
+        <div id="box@(name)">
+            <label class="sel">@label</label>
+            <select name="@name" id="@name" class="form-select" onchange="toggle(this.id)">
+                @foreach (var (v, text) in options)
+                {
+                    <option value="@v" selected="@(v == value)">@text</option>
+                }
+            </select>
+        </div>
+    }
+    <div id="boxLevels"><label>Priority levels (2 to 5, 1 is highest, given randomly)</label><input type="number" name="Levels" value="@i.Levels" class="form-control" /></div>
+    @foreach (var (name, value) in new[] { ("A1", i.A1), ("A2", i.A2), ("S1", i.S1), ("S2", i.S2) })
+    {
+        <div id="box@(name)"><label id="lbl@(name)"></label><input type="number" step="any" name="@name" id="@name" value="@value" class="form-control" /></div>
+    }
+    <div id="boxServers"><label>Number of counters (1 to 30)</label><input type="number" name="Servers" value="@i.Servers" class="form-control" /></div>
     <label>How many customers? (leave empty for all CSV rows; random uses 20)</label>
-    <input type="number" name="Customers" value="@Model.Input.Customers" class="form-control" />
-    <div id="randomBox">
-        <label>Arrival rate (customers per minute)</label><input type="number" step="any" name="Lambda" value="@Model.Input.Lambda" class="form-control" />
-        <label>Mean service time (minutes)</label><input type="number" step="any" name="MeanService" value="@Model.Input.MeanService" class="form-control" />
-    </div>
-    <label>Number of counters (1 to 30)</label><input type="number" name="Servers" value="@Model.Input.Servers" class="form-control" />
-    <label>Show times in</label>
-    <select name="Unit" class="form-select">
-        @foreach (var (value, text) in new[] { ("sec", "Seconds"), ("min", "Minutes"), ("hr", "Hours") })
-        {
-            <option value="@value" selected="@(Model.Input.Unit == value)">@text</option>
-        }
-    </select>
+    <input type="number" name="Customers" value="@i.Customers" class="form-control" />
     <button class="btn btn-primary w-100 mt-3">Run simulation</button>
 </form>
 <script>
-    function toggle() { document.getElementById("randomBox").style.display = document.getElementById("Source").value == "csv" ? "none" : ""; }
+    function toggle(changed) {
+        const $ = id => document.getElementById(id);
+        const vis = (name, on) => $("box" + name).style.display = on ? "" : "none";
+        const model = $("Model").value, random = $("Source").value == "random", multi = model[2] == "s";
+        for (const side of ["Arrival", "Service"]) {
+            const p = side[0], general = model[p == "A" ? 0 : 1] == "g";
+            const dist = general ? $(side + "Dist").value : "exponential";
+            const labels = {
+                exponential: [p == "A" ? "Arrival rate (customers per minute)" : "Mean service time (minutes)"],
+                uniform: [side + " time: minimum (minutes)", side + " time: maximum (minutes)"],
+                gamma: [side + " time: shape K", side + " time: scale theta (minutes)"],
+                normal: [side + " time: mean (minutes)", side + " time: standard deviation"] }[dist];
+            if (changed == side + "Dist") $(p + "1").value = $(p + "2").value = "";
+            $("lbl" + p + "1").textContent = labels[0];
+            $("lbl" + p + "2").textContent = labels[1] || "";
+            vis(side + "Dist", random && general);
+            vis(p + "1", random);
+            vis(p + "2", random && labels.length == 2);
+        }
+        vis("Servers", multi);
+        vis("Lines", multi);
+        vis("Levels", $("Priority").value != "none");
+    }
     toggle();
 </script>
 @if (Model.Error != null) { <div class="alert alert-danger">@Model.Error</div> }
 @if (r != null)
 {
+var f = Model.Formula;
+var pr = Model.Input.Priority != "none";
+var runs = new List<(string Name, SimulationResult S)>();
+runs.Add((pr ? "Simulation without priority" : "Simulation", pr ? Model.Plain : r));
+if (pr) { runs.Add(("Simulation with priority", r)); }
+<div class="box table-responsive"><h6 class="fw-bold">Model and simulation results</h6>
+    <table class="table table-sm mb-0">
+        <tr><th>Result</th><th>Model (formula)</th>@foreach (var x in runs) { <th>@x.Name</th> }</tr>
+        <tr><td>Wq (@unit)</td><td>@(f.IsStable ? T(f.Wq) : "-")</td>@foreach (var x in runs) { <td>@T(x.S.Wq)</td> }</tr>
+        <tr><td>W (@unit)</td><td>@(f.IsStable ? T(f.W) : "-")</td>@foreach (var x in runs) { <td>@T(x.S.W)</td> }</tr>
+        <tr><td>Lq</td><td>@(f.IsStable ? f.Lq.ToString("F4") : "-")</td>@foreach (var x in runs) { <td>@x.S.Lq.ToString("F4")</td> }</tr>
+        <tr><td>L</td><td>@(f.IsStable ? f.L.ToString("F4") : "-")</td>@foreach (var x in runs) { <td>@x.S.L.ToString("F4")</td> }</tr>
+        <tr><td>Utilization</td><td>@((f.Rho * 100).ToString("F1"))%</td>@foreach (var x in runs) { <td>@((x.S.Utilization * 100).ToString("F1"))%</td> }</tr>
+    </table>
+    <p class="small mb-0 mt-2">@(f.IsStable ? "The formula is for a long run, one shared line and no priority, so a short simulation will differ." : f.Message)</p>
+</div>
+@if (pr)
+{
+    <div class="box table-responsive"><h6 class="fw-bold">Results by priority (1 = highest)</h6>
+        <table class="table table-sm mb-0">
+            <tr><th>Priority</th><th>Customers</th><th>Wq (@unit)</th><th>W (@unit)</th></tr>
+            @foreach (var g in r.Customers.GroupBy(c => c.Priority).OrderBy(g => g.Key))
+            {
+                <tr><td>@g.Key</td><td>@g.Count()</td><td>@T(g.Average(c => c.Wait))</td><td>@T(g.Average(c => c.Turnaround))</td></tr>
+            }
+        </table>
+    </div>
+}
 <div class="stats">
     <div>Customers<b>@r.Customers.Count</b></div>
     <div>Total time (@unit)<b>@T(r.TotalTime)</b></div>
@@ -48,10 +111,10 @@
     <div>Server utilization<b>@((r.Utilization * 100).ToString("F1"))%</b></div>
 </div>
 <div class="box table-responsive"><table class="table table-sm table-hover mb-0">
-        <tr><th>Counter</th><th>Served</th><th>Busy time</th><th>Utilization</th><th>Share of work</th><th>Longest line</th></tr>
+        <tr><th>Counter</th><th>Served</th><th>Busy time</th><th>Utilization</th><th>Share of work</th>@if (r.Counters.Count == 1 || Model.Input.Lines == "separate") { <th>Longest line</th> }</tr>
         @foreach (var s in r.Counters)
         {
-            <tr><td>@s.Number</td><td>@s.Served</td><td>@T(s.Busy)</td><td>@((s.BusyOfTime * 100).ToString("F1"))%</td><td>@((s.Share * 100).ToString("F1"))%</td><td>@s.LongestLine</td></tr>
+            <tr><td>@s.Number</td><td>@s.Served</td><td>@T(s.Busy)</td><td>@((s.BusyOfTime * 100).ToString("F1"))%</td><td>@((s.Share * 100).ToString("F1"))%</td>@if (r.Counters.Count == 1 || Model.Input.Lines == "separate") { <td>@s.LongestLine</td> }</tr>
         }
     </table></div>
     <p class="small mt-2">Utilization = busy time / total time. Share of work = the counter's part of all service (adds to 100%).</p>
@@ -66,10 +129,10 @@
     <div class="box"><h6 class="fw-bold">Customer table</h6>
     <div style="max-height:320px; overflow:auto">
         <table class="table table-sm table-bordered">
-            <tr><th>#</th><th>Inter-arrival</th><th>Arrival</th><th>Counter</th><th>Start</th><th>Service</th><th>End</th><th>Wq</th><th>W</th><th>Wq in CSV</th></tr>
+            <tr><th>#</th>@if (pr) { <th>Priority</th> }<th>Inter-arrival</th><th>Arrival</th><th>Counter</th><th>Start</th><th>Service</th><th>End</th><th>Wq</th><th>W</th><th>Wq in CSV</th></tr>
             @foreach (var c in r.Customers)
             {
-                <tr><td>@c.Number</td><td>@T(c.Gap)</td><td>@T(c.Arrival)</td><td>@c.Server</td><td>@T(c.Start)</td><td>@T(c.Service)@(c.Estimated ? "*" : "")</td><td>@T(c.End)</td><td>@T(c.Wait)</td><td>@T(c.Turnaround)</td><td>@T(c.RecordedWait)</td></tr>
+                <tr><td>@c.Number</td>@if (pr) { <td>@c.Priority@(c.Interrupted > 0 ? " (interrupted)" : "")</td> }<td>@T(c.Gap)</td><td>@T(c.Arrival)</td><td>@c.Server</td><td>@T(c.Start)</td><td>@T(c.Service)@(c.Estimated ? "*" : "")</td><td>@T(c.End)</td><td>@T(c.Wait)</td><td>@T(c.Turnaround)</td><td>@T(c.RecordedWait)</td></tr>
             }
         </table>
     </div></div>
@@ -80,7 +143,7 @@
 @if (r != null)
 {
 <script>
-    const jobs = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Customers.Select(c => new { n = c.Number, y = "Counter " + c.Server, x = new[] { c.Start * k, c.End * k } })));
+    const jobs = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Segments.Select(c => new { n = c.Customer, y = "Counter " + c.Server, x = new[] { c.Start * k, c.End * k } })));
     const steps = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.QueueSteps.Select(s => new { x = s[0] * k, y = s[1] })));
     const share = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Counters.Select(c => Math.Round(c.BusyOfTime * 100, 1))));
     Chart.defaults.color = "#000";

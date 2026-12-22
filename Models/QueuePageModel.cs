@@ -10,6 +10,8 @@ namespace QueuingModelSimulator.Models
     {
         public SimInput Input { get; set; } = new SimInput();
         public SimulationResult Result { get; set; }
+        public SimulationResult Plain { get; set; }        // same customers, no priority
+        public QueueModelResult Formula { get; set; }      // the model's own answer
         public string Error { get; set; }
     }
 }

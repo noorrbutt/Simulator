@@ -42,7 +42,7 @@ namespace QueuingModelSimulator.Services.QueueModels
             return last / (SumBelowS(servers, a) + last);
         }
 
-        // Average wait in queue (HOURS) for M/M/S
+        // Average wait in queue (minutes) for M/M/S
         public static double WqMMS(int servers, double lambda, double mu)
         {
             double a = lambda / mu;
