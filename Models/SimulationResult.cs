@@ -4,10 +4,7 @@ namespace QueuingModelSimulator.Models
     {
         public int Number { get; set; }
         public int Server { get; set; }
-        public string Day { get; set; }             // CSV date
         public double? Gap { get; set; }            // inter-arrival time
-        public bool Estimated { get; set; }         // service missing in CSV
-        public double? RecordedWait { get; set; }   // wait written in CSV
         public double Arrival { get; set; }
         public double Start { get; set; }           // first time service begins
         public double End { get; set; }
@@ -30,7 +27,6 @@ namespace QueuingModelSimulator.Models
         public double Busy { get; set; }
         public double Share { get; set; }        // of all service time
         public double BusyOfTime { get; set; }   // of simulation time
-        public int LongestLine { get; set; }
     }
 
     public class SimulationResult

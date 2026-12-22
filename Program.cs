@@ -12,7 +12,6 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 
 // Backend services
-builder.Services.AddSingleton<DataService>();
 builder.Services.AddSingleton<QueueCatalog>();
 builder.Services.AddSingleton<QueueSimulator>();
 

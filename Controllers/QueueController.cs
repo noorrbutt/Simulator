@@ -6,13 +6,11 @@ namespace QueuingModelSimulator.Controllers
 {
     public class QueueController : Controller
     {
-        private readonly DataService data;
         private readonly QueueCatalog catalog;
         private readonly QueueSimulator simulator;
 
-        public QueueController(DataService data, QueueCatalog catalog, QueueSimulator simulator)
+        public QueueController(QueueCatalog catalog, QueueSimulator simulator)
         {
-            this.data = data;
             this.catalog = catalog;
             this.simulator = simulator;
         }
@@ -52,7 +50,6 @@ namespace QueuingModelSimulator.Controllers
             QueueModelInfo info = catalog.Find(input.Model);
             if (info == null) return NotFound();
 
-            bool random = input.Source == "random";
             int servers = info.MultiServer ? input.Servers : 1;
             if (servers < 1 || servers > 30 || input.Customers < 1 || input.Customers > 2000
                 || input.Levels < 2 || input.Levels > 5)
@@ -62,35 +59,24 @@ namespace QueuingModelSimulator.Controllers
             }
 
             var p = new QueueParameters { Servers = servers };
-            if (random)
+            p.ArrivalDist = info.ArrivalGeneral ? input.ArrivalDist : "exponential";
+            p.ServiceDist = info.ServiceGeneral ? input.ServiceDist : "exponential";
+            bool a = DistributionHelper.Moments(p.ArrivalDist, "params", "rate",
+                input.A1 ?? 0, input.A2 ?? 0, out double am, out double av);
+            bool s = DistributionHelper.Moments(p.ServiceDist, "params", "time",
+                input.S1 ?? 0, input.S2 ?? 0, out double sm, out double sv);
+            if (!a || !s || am > 500 || (!info.ArrivalGeneral && 1 / am > 500))
             {
-                p.ArrivalDist = info.ArrivalGeneral ? input.ArrivalDist : "exponential";
-                p.ServiceDist = info.ServiceGeneral ? input.ServiceDist : "exponential";
-                bool a = DistributionHelper.Moments(p.ArrivalDist, "params", "rate",
-                    input.A1 ?? 0, input.A2 ?? 0, out double am, out double av);
-                bool s = DistributionHelper.Moments(p.ServiceDist, "params", "time",
-                    input.S1 ?? 0, input.S2 ?? 0, out double sm, out double sv);
-                if (!a || !s || am > 500)
-                {
-                    page.Error = "Enter valid positive values (uniform needs maximum greater than minimum; arrival gap at most 500 minutes).";
-                    return View(page);
-                }
-                p.Lambda = 1 / am; p.ArrivalVar = av;
-                p.Mu = 1 / sm; p.ServiceVar = sv;
+                page.Error = "Enter valid positive values (uniform needs maximum greater than minimum; arrival rate and arrival gap at most 500).";
+                return View(page);
             }
-            else   // lambda, mu and variances measured from the CSV
-            {
-                DataSummary d = data.GetSummary("All", "All");
-                p.Lambda = d.Lambda; p.Mu = d.Mu;
-                p.ArrivalVar = (info.ArrivalGeneral ? d.ArrivalCv2 : 1) / (d.Lambda * d.Lambda);
-                p.ServiceVar = (info.ServiceGeneral ? d.ServiceCv2 : 1) / (d.Mu * d.Mu);
-            }
+            p.Lambda = 1 / am; p.ArrivalVar = av;
+            p.Mu = 1 / sm; p.ServiceVar = sv;
 
-            var customers = simulator.Create(input, info, p, new Random(), data.Records());
-            bool separate = input.Lines == "separate" && servers > 1;
-            page.Result = simulator.Serve(customers, servers, separate, input.Priority);
+            var customers = simulator.Create(input, info, p, new Random());
+            page.Result = simulator.Serve(customers, servers, input.Priority);
             if (input.Priority != "none")
-                page.Plain = simulator.Serve(customers, servers, separate, "none");
+                page.Plain = simulator.Serve(customers, servers, "none");
             page.Formula = info.Calculator.Calculate(p);
             return View(page);
         }

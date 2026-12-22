@@ -13,10 +13,8 @@
         var selects = new[] {
             ("Model", "Select model", i.Model, new[] { ("mm1", "M/M/1"), ("mms", "M/M/c"), ("mg1", "M/G/1"), ("gg1", "G/G/1"), ("mgs", "M/G/c"), ("ggs", "G/G/c") }),
             ("Priority", "Priority", i.Priority, new[] { ("none", "Without priority"), ("nonpre", "With priority (non-preemptive)"), ("pre", "With priority (preemptive)") }),
-            ("Source", "Customers from", i.Source, new[] { ("csv", "Our CSV (same results every run)"), ("random", "Random") }),
             ("ArrivalDist", "Arrival time distribution", i.ArrivalDist, dists),
             ("ServiceDist", "Service time distribution", i.ServiceDist, dists),
-            ("Lines", "Waiting line", i.Lines, new[] { ("shared", "One shared line (same as the model)"), ("separate", "One line per counter (join shortest)") }),
             ("Unit", "Show times in", i.Unit, new[] { ("sec", "Seconds"), ("min", "Minutes"), ("hr", "Hours") }) };
     }
     @foreach (var (name, label, value, options) in selects)
@@ -37,15 +35,15 @@
         <div id="box@(name)"><label id="lbl@(name)"></label><input type="number" step="any" name="@name" id="@name" value="@value" class="form-control" /></div>
     }
     <div id="boxServers"><label>Number of counters (1 to 30)</label><input type="number" name="Servers" value="@i.Servers" class="form-control" /></div>
-    <label>How many customers? (leave empty for all CSV rows; random uses 20)</label>
-    <input type="number" name="Customers" value="@i.Customers" class="form-control" />
+    <div id="boxCustomers"><label>How many customers? (leave empty for 20)</label>
+    <input type="number" name="Customers" value="@i.Customers" class="form-control" /></div>
     <button class="btn btn-primary w-100 mt-3">Run simulation</button>
 </form>
 <script>
     function toggle(changed) {
         const $ = id => document.getElementById(id);
         const vis = (name, on) => $("box" + name).style.display = on ? "" : "none";
-        const model = $("Model").value, random = $("Source").value == "random", multi = model[2] == "s";
+        const model = $("Model").value, multi = model[2] == "s";
         for (const side of ["Arrival", "Service"]) {
             const p = side[0], general = model[p == "A" ? 0 : 1] == "g";
             const dist = general ? $(side + "Dist").value : "exponential";
@@ -57,12 +55,12 @@
             if (changed == side + "Dist") $(p + "1").value = $(p + "2").value = "";
             $("lbl" + p + "1").textContent = labels[0];
             $("lbl" + p + "2").textContent = labels[1] || "";
-            vis(side + "Dist", random && general);
-            vis(p + "1", random);
-            vis(p + "2", random && labels.length == 2);
+            vis(side + "Dist", general);
+            vis(p + "1", true);
+            vis(p + "2", labels.length == 2);
         }
+        vis("Customers", model[0] == "g");   // M arrivals: the Poisson table sets the number
         vis("Servers", multi);
-        vis("Lines", multi);
         vis("Levels", $("Priority").value != "none");
     }
     toggle();
@@ -82,9 +80,13 @@ if (pr) { runs.Add(("Simulation with priority", r)); }
         <tr><td>W (@unit)</td><td>@(f.IsStable ? T(f.W) : "-")</td>@foreach (var x in runs) { <td>@T(x.S.W)</td> }</tr>
         <tr><td>Lq</td><td>@(f.IsStable ? f.Lq.ToString("F4") : "-")</td>@foreach (var x in runs) { <td>@x.S.Lq.ToString("F4")</td> }</tr>
         <tr><td>L</td><td>@(f.IsStable ? f.L.ToString("F4") : "-")</td>@foreach (var x in runs) { <td>@x.S.L.ToString("F4")</td> }</tr>
-        <tr><td>Utilization</td><td>@((f.Rho * 100).ToString("F1"))%</td>@foreach (var x in runs) { <td>@((x.S.Utilization * 100).ToString("F1"))%</td> }</tr>
+        <tr><td>Busy share of time (rho)</td><td>@((f.Rho * 100).ToString("F1"))%</td>@foreach (var x in runs) { <td>@((x.S.Utilization * 100).ToString("F1"))%</td> }</tr>
     </table>
     <p class="small mb-0 mt-2">@(f.IsStable ? "The formula is for a long run, one shared line and no priority, so a short simulation will differ." : f.Message)</p>
+    @if (Model.Input.Model[0] == 'm')
+    {
+        <p class="small mb-0">The class table draws arrival gaps with an average of lambda minutes; the formula uses lambda as customers per minute.</p>
+    }
 </div>
 @if (pr)
 {
@@ -106,18 +108,19 @@ if (pr) { runs.Add(("Simulation with priority", r)); }
     <div>Avg wait Wq (@unit)<b>@T(r.Wq)</b></div>
     <div>Avg in system W (@unit)<b>@T(r.W)</b></div>
     <div>Customers who waited<b>@r.Waited</b></div>
+    <div>Longest queue<b>@r.MaxQueue</b></div>
     <div>Queue length Lq<b>@r.Lq.ToString("F4")</b></div>
     <div>In system L<b>@r.L.ToString("F4")</b></div>
-    <div>Server utilization<b>@((r.Utilization * 100).ToString("F1"))%</b></div>
+    <div>Busy % of time<b>@((r.Utilization * 100).ToString("F1"))%</b></div>
 </div>
 <div class="box table-responsive"><table class="table table-sm table-hover mb-0">
-        <tr><th>Counter</th><th>Served</th><th>Busy time</th><th>Utilization</th><th>Share of work</th>@if (r.Counters.Count == 1 || Model.Input.Lines == "separate") { <th>Longest line</th> }</tr>
+        <tr><th>Counter</th><th>Served</th><th>Busy time</th><th>Utilization</th><th>Busy % of time</th></tr>
         @foreach (var s in r.Counters)
         {
-            <tr><td>@s.Number</td><td>@s.Served</td><td>@T(s.Busy)</td><td>@((s.BusyOfTime * 100).ToString("F1"))%</td><td>@((s.Share * 100).ToString("F1"))%</td>@if (r.Counters.Count == 1 || Model.Input.Lines == "separate") { <td>@s.LongestLine</td> }</tr>
+            <tr><td>@s.Number</td><td>@s.Served</td><td>@T(s.Busy)</td><td>@((s.Share * 100).ToString("F1"))%</td><td>@((s.BusyOfTime * 100).ToString("F1"))%</td></tr>
         }
     </table></div>
-    <p class="small mt-2">Utilization = busy time / total time. Share of work = the counter's part of all service (adds to 100%).</p>
+    <p class="small mt-2">Utilization = the counter's service time / service time of all counters (adds to 100%). Busy % of time = busy time / total time.</p>
 
     <div class="box">
     <div style="overflow-x:auto"><div style="height:@(100 + 40 * r.Counters.Count)px; min-width:@(Math.Min(r.Customers.Count * 14, 12000))px"><canvas id="gantt"></canvas></div></div></div>
@@ -129,14 +132,14 @@ if (pr) { runs.Add(("Simulation with priority", r)); }
     <div class="box"><h6 class="fw-bold">Customer table</h6>
     <div style="max-height:320px; overflow:auto">
         <table class="table table-sm table-bordered">
-            <tr><th>#</th>@if (pr) { <th>Priority</th> }<th>Inter-arrival</th><th>Arrival</th><th>Counter</th><th>Start</th><th>Service</th><th>End</th><th>Wq</th><th>W</th><th>Wq in CSV</th></tr>
+            <tr><th>#</th>@if (pr) { <th>Priority</th> }<th>Inter-arrival</th><th>Arrival</th><th>Counter</th><th>Start</th><th>Service</th><th>End</th><th>Wq</th><th>W</th></tr>
             @foreach (var c in r.Customers)
             {
-                <tr><td>@c.Number</td>@if (pr) { <td>@c.Priority@(c.Interrupted > 0 ? " (interrupted)" : "")</td> }<td>@T(c.Gap)</td><td>@T(c.Arrival)</td><td>@c.Server</td><td>@T(c.Start)</td><td>@T(c.Service)@(c.Estimated ? "*" : "")</td><td>@T(c.End)</td><td>@T(c.Wait)</td><td>@T(c.Turnaround)</td><td>@T(c.RecordedWait)</td></tr>
+                <tr><td>@c.Number</td>@if (pr) { <td>@c.Priority@(c.Interrupted > 0 ? " (interrupted)" : "")</td> }<td>@T(c.Gap)</td><td>@T(c.Arrival)</td><td>@c.Server</td><td>@T(c.Start)</td><td>@T(c.Service)</td><td>@T(c.End)</td><td>@T(c.Wait)</td><td>@T(c.Turnaround)</td></tr>
             }
         </table>
     </div></div>
-    <p class="small">All times in @unit. * = no valid service time in the CSV, so the CSV average is used.</p>
+    <p class="small">All times in @unit.</p>
 }
 
 @section Scripts {
@@ -145,9 +148,9 @@ if (pr) { runs.Add(("Simulation with priority", r)); }
 <script>
     const jobs = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Segments.Select(c => new { n = c.Customer, y = "Counter " + c.Server, x = new[] { c.Start * k, c.End * k } })));
     const steps = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.QueueSteps.Select(s => new { x = s[0] * k, y = s[1] })));
-    const share = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Counters.Select(c => Math.Round(c.BusyOfTime * 100, 1))));
+    const share = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Counters.Select(c => Math.Round(c.Share * 100, 1))));
     Chart.defaults.color = "#000";
-    const unit = "@unit", average = @((r.Utilization * 100).ToString("F1"));
+    const unit = "@unit", total = @((r.Counters.Sum(c => c.Share) * 100).ToString("F1"));
     const sky = "#87ceeb";
     const title = text => ({ display: true, text: text, font: { size: 16 } });
     const axis = (text, grid) => ({ title: { display: true, text: text }, border: { color: "#000", dash: grid ? [4, 3] : [] }, grid: { display: grid, color: "#ccc" } });
@@ -170,11 +173,11 @@ if (pr) { runs.Add(("Simulation with priority", r)); }
         options: options("Queue length over time",
             { type: "linear", min: 0, ...axis("Time (" + unit + ")", false) }, { beginAtZero: true, suggestedMax: 1, ...axis("Customers in queue", false) })
     });
-    const bars = share.concat(average);
+    const bars = share.concat(total);
     new Chart(document.getElementById("util"), {
         type: "bar",
-        data: { labels: share.map((v, k) => "C" + (k + 1)).concat("Average"), datasets: [{ data: bars, backgroundColor: sky, borderColor: "#00f", borderWidth: 1, borderSkipped: false }] },
-        options: options("Utilization chart", axis("Counter", false), { min: 0, max: 110, ...axis("Busy share of total time (%)", false) }),
+        data: { labels: share.map((v, k) => "C" + (k + 1)).concat("Total"), datasets: [{ data: bars, backgroundColor: sky, borderColor: "#00f", borderWidth: 1, borderSkipped: false }] },
+        options: options("Utilization chart", axis("Counter", false), { min: 0, max: 110, ...axis("Share of total service time (%)", false) }),
         plugins: [labelBars((ctx, bar, k) => ctx.fillText(bars[k].toFixed(1) + "%", bar.x - 15, bar.y - 5))]
     });
 </script>

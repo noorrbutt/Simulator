@@ -22,7 +22,6 @@ namespace QueuingModelSimulator.Models
     public class SimInput
     {
         public string Model { get; set; } = "mms";
-        public string Source { get; set; } = "csv";       // csv or random
         public string ArrivalDist { get; set; } = "exponential";
         public string ServiceDist { get; set; } = "exponential";
         // exponential: A1 = arrival rate, S1 = mean time. uniform: min, max.
@@ -32,10 +31,9 @@ namespace QueuingModelSimulator.Models
         public double? S1 { get; set; } = 2.73;
         public double? S2 { get; set; }
         public int Servers { get; set; } = 2;
-        public int? Customers { get; set; }               // empty = all (csv) or 20 (random)
+        public int? Customers { get; set; }               // G arrivals only; empty = 20
         public string Priority { get; set; } = "none";    // none, nonpre or pre
         public int Levels { get; set; } = 3;              // 1 = highest priority
-        public string Lines { get; set; } = "shared";     // shared or separate
         public string Unit { get; set; } = "min";         // unit of results
     }
 }
