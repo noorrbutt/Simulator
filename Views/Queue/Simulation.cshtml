@@ -1,21 +1,19 @@
-@model SimPageModel
 @{
-    var r = Model.Result;
-    var unit = Model.Input.Unit;
-    var k = TimeUnits.Factor("min", unit);
+    bool hasResult = ViewData["HasResult"] != null;
+    var unit = (string)ViewData["Unit"];
+    double k = 60.0 / (unit == "sec" ? 1 : unit == "hr" ? 3600 : 60);
     string T(double? v) => v.HasValue ? (v.Value * k).ToString(unit == "hr" ? "F4" : "F2") : "-";
 }
 <h4>Simulator</h4>
 <form method="post">
     @{
-        var i = Model.Input;
         var dists = new[] { ("exponential", "Exponential"), ("uniform", "Uniform"), ("gamma", "Gamma"), ("normal", "Normal") };
         var selects = new[] {
-            ("Model", "Select model", i.Model, new[] { ("mm1", "M/M/1"), ("mms", "M/M/c"), ("mg1", "M/G/1"), ("gg1", "G/G/1"), ("mgs", "M/G/c"), ("ggs", "G/G/c") }),
-            ("Priority", "Priority", i.Priority, new[] { ("none", "Without priority"), ("nonpre", "With priority (non-preemptive)"), ("pre", "With priority (preemptive)") }),
-            ("ArrivalDist", "Arrival time distribution", i.ArrivalDist, dists),
-            ("ServiceDist", "Service time distribution", i.ServiceDist, dists),
-            ("Unit", "Show times in", i.Unit, new[] { ("sec", "Seconds"), ("min", "Minutes"), ("hr", "Hours") }) };
+            ("Model", "Select model", (string)ViewData["Model"], new[] { ("mm1", "M/M/1"), ("mms", "M/M/c"), ("mg1", "M/G/1"), ("gg1", "G/G/1"), ("mgs", "M/G/c"), ("ggs", "G/G/c") }),
+            ("Priority", "Priority", (string)ViewData["Priority"], new[] { ("none", "Without priority"), ("nonpre", "With priority (non-preemptive)"), ("pre", "With priority (preemptive)") }),
+            ("ArrivalDist", "Arrival time distribution", (string)ViewData["ArrivalDist"], dists),
+            ("ServiceDist", "Service time distribution", (string)ViewData["ServiceDist"], dists),
+            ("Unit", "Show times in", unit, new[] { ("sec", "Seconds"), ("min", "Minutes"), ("hr", "Hours") }) };
     }
     @foreach (var (name, label, value, options) in selects)
     {
@@ -29,14 +27,14 @@
             </select>
         </div>
     }
-    <div id="boxLevels"><label>Priority levels (2 to 5, 1 is highest, given randomly)</label><input type="number" name="Levels" value="@i.Levels" class="form-control" /></div>
-    @foreach (var (name, value) in new[] { ("A1", i.A1), ("A2", i.A2), ("S1", i.S1), ("S2", i.S2) })
+    <div id="boxLevels"><label>Priority levels (2 to 5, 1 is highest, given randomly)</label><input type="number" name="Levels" value="@ViewData["Levels"]" class="form-control" /></div>
+    @foreach (var (name, value) in new[] { ("A1", (double?)ViewData["A1"]), ("A2", (double?)ViewData["A2"]), ("S1", (double?)ViewData["S1"]), ("S2", (double?)ViewData["S2"]) })
     {
         <div id="box@(name)"><label id="lbl@(name)"></label><input type="number" step="any" name="@name" id="@name" value="@value" class="form-control" /></div>
     }
-    <div id="boxServers"><label>Number of counters (1 to 30)</label><input type="number" name="Servers" value="@i.Servers" class="form-control" /></div>
+    <div id="boxServers"><label>Number of counters (1 to 30)</label><input type="number" name="Servers" value="@ViewData["Servers"]" class="form-control" /></div>
     <div id="boxCustomers"><label>How many customers? (leave empty for 20)</label>
-    <input type="number" name="Customers" value="@i.Customers" class="form-control" /></div>
+    <input type="number" name="Customers" value="@ViewData["Customers"]" class="form-control" /></div>
     <button class="btn btn-primary w-100 mt-3">Run simulation</button>
 </form>
 <script>
@@ -65,25 +63,49 @@
     }
     toggle();
 </script>
-@if (Model.Error != null) { <div class="alert alert-danger">@Model.Error</div> }
-@if (r != null)
+@if (ViewData["Error"] != null) { <div class="alert alert-danger">@ViewData["Error"]</div> }
+@if (hasResult)
 {
-var f = Model.Formula;
-var pr = Model.Input.Priority != "none";
-var runs = new List<(string Name, SimulationResult S)>();
-runs.Add((pr ? "Simulation without priority" : "Simulation", pr ? Model.Plain : r));
-if (pr) { runs.Add(("Simulation with priority", r)); }
+var model = (string)ViewData["Model"];
+var stable = (bool)ViewData["Stable"];
+var pr = (string)ViewData["Priority"] != "none";
+var runs = new List<(string Name, int Run)>();
+runs.Add((pr ? "Simulation without priority" : "Simulation", 0));
+if (pr) { runs.Add(("Simulation with priority", 1)); }
+int shownRun = runs.Count - 1;     // detailed results come from the last run
+
+var simWq = (double[])ViewData["SimWq"];
+var simW = (double[])ViewData["SimW"];
+var simLq = (double[])ViewData["SimLq"];
+var simL = (double[])ViewData["SimL"];
+var utilization = (double[])ViewData["Utilization"];
+
+var count = (int)ViewData["Count"];
+var gap = (double?[])ViewData["Gap"];
+var arrival = (double[])ViewData["Arrival"];
+var service = (double[])ViewData["Service"];
+var priority = (int[])ViewData["CustomerPriority"];
+var server = (int[])ViewData["CustomerServer"];
+var interrupted = (int[])ViewData["CustomerInterrupted"];
+var start = (double[])ViewData["CustomerStart"];
+var end = (double[])ViewData["CustomerEnd"];
+var wait = (double[])ViewData["CustomerWait"];
+
+var served = (int[])ViewData["Served"];
+var busyTime = (double[])ViewData["BusyTime"];
+var share = (double[])ViewData["Share"];
+var busyOfTime = (double[])ViewData["BusyOfTime"];
 <div class="box table-responsive"><h6 class="fw-bold">Model and simulation results</h6>
     <table class="table table-sm mb-0">
         <tr><th>Result</th><th>Model (formula)</th>@foreach (var x in runs) { <th>@x.Name</th> }</tr>
-        <tr><td>Wq (@unit)</td><td>@(f.IsStable ? T(f.Wq) : "-")</td>@foreach (var x in runs) { <td>@T(x.S.Wq)</td> }</tr>
-        <tr><td>W (@unit)</td><td>@(f.IsStable ? T(f.W) : "-")</td>@foreach (var x in runs) { <td>@T(x.S.W)</td> }</tr>
-        <tr><td>Lq</td><td>@(f.IsStable ? f.Lq.ToString("F4") : "-")</td>@foreach (var x in runs) { <td>@x.S.Lq.ToString("F4")</td> }</tr>
-        <tr><td>L</td><td>@(f.IsStable ? f.L.ToString("F4") : "-")</td>@foreach (var x in runs) { <td>@x.S.L.ToString("F4")</td> }</tr>
-        <tr><td>Busy share of time (rho)</td><td>@((f.Rho * 100).ToString("F1"))%</td>@foreach (var x in runs) { <td>@((x.S.Utilization * 100).ToString("F1"))%</td> }</tr>
+        <tr><td>Wq (@unit)</td><td>@(stable ? T((double)ViewData["Wq"]) : "-")</td>@foreach (var x in runs) { <td>@T(simWq[x.Run])</td> }</tr>
+        <tr><td>W (@unit)</td><td>@(stable ? T((double)ViewData["W"]) : "-")</td>@foreach (var x in runs) { <td>@T(simW[x.Run])</td> }</tr>
+        <tr><td>Lq</td><td>@(stable ? ((double)ViewData["Lq"]).ToString("F4") : "-")</td>@foreach (var x in runs) { <td>@simLq[x.Run].ToString("F4")</td> }</tr>
+        <tr><td>L</td><td>@(stable ? ((double)ViewData["L"]).ToString("F4") : "-")</td>@foreach (var x in runs) { <td>@simL[x.Run].ToString("F4")</td> }</tr>
+        <tr><td>Busy share of time (rho)</td><td>@(((double)ViewData["Rho"] * 100).ToString("F1"))%</td>@foreach (var x in runs) { <td>@((utilization[x.Run] * 100).ToString("F1"))%</td> }</tr>
     </table>
-    <p class="small mb-0 mt-2">@(f.IsStable ? "The formula is for a long run, one shared line and no priority, so a short simulation will differ." : f.Message)</p>
-    @if (Model.Input.Model[0] == 'm')
+    <p class="small mb-0 mt-2">@(stable ? "The formula is for a long run, one shared line and no priority, so a short simulation will differ." : (string)ViewData["Message"])</p>
+    @if (model[0] == 'm')
     {
         <p class="small mb-0">The class table draws whole-minute arrival gaps with an average of 1 / lambda minutes, so results can differ from the formula.</p>
     }
@@ -93,37 +115,51 @@ if (pr) { runs.Add(("Simulation with priority", r)); }
     <div class="box table-responsive"><h6 class="fw-bold">Results by priority (1 = highest)</h6>
         <table class="table table-sm mb-0">
             <tr><th>Priority</th><th>Customers</th><th>Wq (@unit)</th><th>W (@unit)</th></tr>
-            @foreach (var g in r.Customers.GroupBy(c => c.Priority).OrderBy(g => g.Key))
+            @for (int level = 1; level <= (int)ViewData["Levels"]; level++)
             {
-                <tr><td>@g.Key</td><td>@g.Count()</td><td>@T(g.Average(c => c.Wait))</td><td>@T(g.Average(c => c.Turnaround))</td></tr>
+                int people = 0;
+                double waitSum = 0, turnSum = 0;
+                for (int n = 0; n < count; n++)
+                {
+                    if (priority[n] == level)
+                    {
+                        people++;
+                        waitSum += wait[n];
+                        turnSum += end[n] - arrival[n];
+                    }
+                }
+                if (people > 0)
+                {
+                    <tr><td>@level</td><td>@people</td><td>@T(waitSum / people)</td><td>@T(turnSum / people)</td></tr>
+                }
             }
         </table>
     </div>
 }
 <div class="stats">
-    <div>Customers<b>@r.Customers.Count</b></div>
-    <div>Total time (@unit)<b>@T(r.TotalTime)</b></div>
-    <div>Avg inter-arrival (@unit)<b>@T(r.AvgInterArrival)</b></div>
-    <div>Avg service (@unit)<b>@T(r.AvgService)</b></div>
-    <div>Avg wait Wq (@unit)<b>@T(r.Wq)</b></div>
-    <div>Avg in system W (@unit)<b>@T(r.W)</b></div>
-    <div>Customers who waited<b>@r.Waited</b></div>
-    <div>Longest queue<b>@r.MaxQueue</b></div>
-    <div>Queue length Lq<b>@r.Lq.ToString("F4")</b></div>
-    <div>In system L<b>@r.L.ToString("F4")</b></div>
-    <div>Busy % of time<b>@((r.Utilization * 100).ToString("F1"))%</b></div>
+    <div>Customers<b>@count</b></div>
+    <div>Total time (@unit)<b>@T(((double[])ViewData["TotalTime"])[shownRun])</b></div>
+    <div>Avg inter-arrival (@unit)<b>@T(((double[])ViewData["AvgGap"])[shownRun])</b></div>
+    <div>Avg service (@unit)<b>@T(((double[])ViewData["AvgService"])[shownRun])</b></div>
+    <div>Avg wait Wq (@unit)<b>@T(simWq[shownRun])</b></div>
+    <div>Avg in system W (@unit)<b>@T(simW[shownRun])</b></div>
+    <div>Customers who waited<b>@(((int[])ViewData["Waited"])[shownRun])</b></div>
+    <div>Longest queue<b>@(((int[])ViewData["MaxQueue"])[shownRun])</b></div>
+    <div>Queue length Lq<b>@simLq[shownRun].ToString("F4")</b></div>
+    <div>In system L<b>@simL[shownRun].ToString("F4")</b></div>
+    <div>Busy % of time<b>@((utilization[shownRun] * 100).ToString("F1"))%</b></div>
 </div>
 <div class="box table-responsive"><table class="table table-sm table-hover mb-0">
         <tr><th>Counter</th><th>Served</th><th>Busy time</th><th>Utilization</th><th>Busy % of time</th></tr>
-        @foreach (var s in r.Counters)
+        @for (int s = 0; s < share.Length; s++)
         {
-            <tr><td>@s.Number</td><td>@s.Served</td><td>@T(s.Busy)</td><td>@((s.Share * 100).ToString("F1"))%</td><td>@((s.BusyOfTime * 100).ToString("F1"))%</td></tr>
+            <tr><td>@(s + 1)</td><td>@served[s]</td><td>@T(busyTime[s])</td><td>@((share[s] * 100).ToString("F1"))%</td><td>@((busyOfTime[s] * 100).ToString("F1"))%</td></tr>
         }
     </table></div>
     <p class="small mt-2">Utilization = the counter's service time / service time of all counters (adds to 100%). Busy % of time = busy time / total time.</p>
 
     <div class="box">
-    <div style="overflow-x:auto"><div style="height:@(100 + 40 * r.Counters.Count)px; min-width:@(Math.Min(r.Customers.Count * 14, 12000))px"><canvas id="gantt"></canvas></div></div></div>
+    <div style="overflow-x:auto"><div style="height:@(100 + 40 * share.Length)px; min-width:@(Math.Min(count * 14, 12000))px"><canvas id="gantt"></canvas></div></div></div>
     <div class="box">
     <canvas id="queue" height="90"></canvas></div>
     <div class="box">
@@ -133,9 +169,9 @@ if (pr) { runs.Add(("Simulation with priority", r)); }
     <div style="max-height:320px; overflow:auto">
         <table class="table table-sm table-bordered">
             <tr><th>#</th>@if (pr) { <th>Priority</th> }<th>Inter-arrival</th><th>Arrival</th><th>Counter</th><th>Start</th><th>Service</th><th>End</th><th>Wq</th><th>W</th></tr>
-            @foreach (var c in r.Customers)
+            @for (int c = 0; c < count; c++)
             {
-                <tr><td>@c.Number</td>@if (pr) { <td>@c.Priority@(c.Interrupted > 0 ? " (interrupted)" : "")</td> }<td>@T(c.Gap)</td><td>@T(c.Arrival)</td><td>@c.Server</td><td>@T(c.Start)</td><td>@T(c.Service)</td><td>@T(c.End)</td><td>@T(c.Wait)</td><td>@T(c.Turnaround)</td></tr>
+                <tr><td>@(c + 1)</td>@if (pr) { <td>@priority[c]@(interrupted[c] > 0 ? " (interrupted)" : "")</td> }<td>@T(gap[c])</td><td>@T(arrival[c])</td><td>@server[c]</td><td>@T(start[c])</td><td>@T(service[c])</td><td>@T(end[c])</td><td>@T(wait[c])</td><td>@T(end[c] - arrival[c])</td></tr>
             }
         </table>
     </div></div>
@@ -143,14 +179,39 @@ if (pr) { runs.Add(("Simulation with priority", r)); }
 }
 
 @section Scripts {
-@if (r != null)
+@if (hasResult)
 {
+    var segCustomer = (List<int>)ViewData["SegCustomer"];
+    var segServer = (List<int>)ViewData["SegServer"];
+    var segStart = (List<double>)ViewData["SegStart"];
+    var segEnd = (List<double>)ViewData["SegEnd"];
+    var stepTime = (List<double>)ViewData["StepTime"];
+    var stepLength = (List<double>)ViewData["StepLength"];
+    var share = (double[])ViewData["Share"];
+
+    var bars = new List<object>();
+    for (int n = 0; n < segCustomer.Count; n++)
+    {
+        bars.Add(new { n = segCustomer[n], y = "Counter " + segServer[n], x = new[] { segStart[n] * k, segEnd[n] * k } });
+    }
+    var points = new List<object>();
+    for (int n = 0; n < stepTime.Count; n++)
+    {
+        points.Add(new { x = stepTime[n] * k, y = stepLength[n] });
+    }
+    var percents = new List<double>();
+    double shareSum = 0;
+    for (int n = 0; n < share.Length; n++)
+    {
+        percents.Add(Math.Round(share[n] * 100, 1));
+        shareSum += share[n];
+    }
 <script>
-    const jobs = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Segments.Select(c => new { n = c.Customer, y = "Counter " + c.Server, x = new[] { c.Start * k, c.End * k } })));
-    const steps = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.QueueSteps.Select(s => new { x = s[0] * k, y = s[1] })));
-    const share = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(r.Counters.Select(c => Math.Round(c.Share * 100, 1))));
+    const jobs = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(bars));
+    const steps = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(points));
+    const share = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(percents));
     Chart.defaults.color = "#000";
-    const unit = "@unit", total = @((r.Counters.Sum(c => c.Share) * 100).ToString("F1"));
+    const unit = "@unit", total = @((shareSum * 100).ToString("F1"));
     const sky = "#87ceeb";
     const title = text => ({ display: true, text: text, font: { size: 16 } });
     const axis = (text, grid) => ({ title: { display: true, text: text }, border: { color: "#000", dash: grid ? [4, 3] : [] }, grid: { display: grid, color: "#ccc" } });

@@ -1,6 +1,4 @@
 using System.Globalization;
-using QueuingModelSimulator.Services;
-using QueuingModelSimulator.Services.QueueModels;
 
 // Use dot (.) for decimals everywhere so the JavaScript graphs never break
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
@@ -10,10 +8,6 @@ var builder = WebApplication.CreateBuilder(args);
 
 // MVC = Controllers + Views
 builder.Services.AddControllersWithViews();
-
-// Backend services
-builder.Services.AddSingleton<QueueCatalog>();
-builder.Services.AddSingleton<QueueSimulator>();
 
 var app = builder.Build();
 

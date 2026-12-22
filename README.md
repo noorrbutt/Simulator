@@ -11,15 +11,12 @@ M/M/1, M/M/c, M/G/1, G/G/1, M/G/c, G/G/c.
 Or open `QueuingModelSimulator.csproj` in Visual Studio and press F5.
 
 ## Folder map
-- Models/                      data classes (inputs, results, model info)
-- Services/DistributionHelper.cs  uniform and exponential random times
-- Services/QueueModels/        one file per model's formulas
-    - MM1Model.cs, MMSModel.cs, MG1Model.cs, GG1Model.cs, GGSModel.cs, MGSModel.cs
-    - ErlangC.cs (helper maths for S servers), QueueModelBase.cs, IQueueModel.cs
-- Services/QueueCatalog.cs     list of the six models and their rules
-- Services/QueueSimulator.cs   the simulator (one engine for all six simulators)
-- Controllers/                 HomeController, QueueController
-- Views/                       Calculator and Simulation pages, shared layout
+- Controllers/QueueController.cs  all the logic: inputs, formulas and the simulator, written step by step
+- Controllers/HomeController.cs   home page
+- Views/                          Calculator and Simulation pages, shared layout
+
+The code uses no model classes, services, interfaces or inheritance: only variables, arrays, if/else, loops and formulas.
+ASP.NET still requires the two controller classes.
 
 URLs: `/` (home), `/Queue/Calculator`, `/Queue/Simulation`
 
