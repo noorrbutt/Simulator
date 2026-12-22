@@ -51,8 +51,14 @@ namespace QueuingModelSimulator.Controllers
             ViewData["Servers"] = Servers;
 
             // only the "G" sides may choose a distribution
-            if (model != "gg1" && model != "ggs") ArrivalDist = "exponential";
-            if (model == "mm1" || model == "mms") ServiceDist = "exponential";
+            if (model != "gg1" && model != "ggs")
+            {
+                ArrivalDist = "exponential";
+            }
+            if (model == "mm1" || model == "mms")
+            {
+                ServiceDist = "exponential";
+            }
 
             int servers = 1;
             if (model == "mms" || model == "ggs" || model == "mgs")
@@ -68,50 +74,65 @@ namespace QueuingModelSimulator.Controllers
                 double y = A2 ?? 0;
                 double mean = x;
                 double variance = 0;
-                bool valid;
+                bool valid = false;
 
                 if (ArrivalDist == "exponential")
                 {
-                    valid = !(x <= 0);
-                    if (valid)
+                    if (x > 0)
                     {
+                        valid = true;
                         if (ExpMode == "rate")
-                    {
-                        mean = 1 / x;
-                    }
-                    else
-                    {
-                        mean = x;
-                    }
+                        {
+                            mean = 1 / x;
+                        }
+                        else
+                        {
+                            mean = x;
+                        }
                         variance = mean * mean;
                     }
                 }
                 else if (ArrivalFormat == "var")
                 {
                     variance = y;
-                    valid = mean > 0 && y >= 0;
+                    if (mean > 0 && y >= 0)
+                    {
+                        valid = true;
+                    }
                 }
                 else if (ArrivalFormat == "cv")
                 {
                     variance = x * x * y;                 // CV^2 * mean^2
-                    valid = mean > 0 && y >= 0;
+                    if (mean > 0 && y >= 0)
+                    {
+                        valid = true;
+                    }
                 }
                 else if (ArrivalDist == "gamma")
                 {
                     mean = x * y;                         // x = K, y = theta
                     variance = x * y * y;
-                    valid = mean > 0 && y >= 0 && (ArrivalFormat != "params" || (x > 0 && y > 0));
+                    if (mean > 0 && y >= 0 && (ArrivalFormat != "params" || (x > 0 && y > 0)))
+                    {
+                        valid = true;
+                    }
                 }
                 else if (ArrivalDist == "normal")
                 {
                     variance = y * y;                     // y = standard deviation
-                    valid = mean > 0 && y >= 0;
+                    if (mean > 0 && y >= 0)
+                    {
+                        valid = true;
+                    }
                 }
                 else
                 {
                     mean = (x + y) / 2;                   // uniform
                     variance = (y - x) * (y - x) / 12;
-                    valid = x >= 0 && y > x;
+                    if (x >= 0 && y > x)
+                    {
+                        valid = true;
+                    }
                 }
 
                 if (valid)
@@ -127,50 +148,65 @@ namespace QueuingModelSimulator.Controllers
                 double y = S2 ?? 0;
                 double mean = x;
                 double variance = 0;
-                bool valid;
+                bool valid = false;
 
                 if (ServiceDist == "exponential")
                 {
-                    valid = !(x <= 0);
-                    if (valid)
+                    if (x > 0)
                     {
+                        valid = true;
                         if (ExpMode == "rate")
-                    {
-                        mean = 1 / x;
-                    }
-                    else
-                    {
-                        mean = x;
-                    }
+                        {
+                            mean = 1 / x;
+                        }
+                        else
+                        {
+                            mean = x;
+                        }
                         variance = mean * mean;
                     }
                 }
                 else if (ServiceFormat == "var")
                 {
                     variance = y;
-                    valid = mean > 0 && y >= 0;
+                    if (mean > 0 && y >= 0)
+                    {
+                        valid = true;
+                    }
                 }
                 else if (ServiceFormat == "cv")
                 {
                     variance = x * x * y;                 // CV^2 * mean^2
-                    valid = mean > 0 && y >= 0;
+                    if (mean > 0 && y >= 0)
+                    {
+                        valid = true;
+                    }
                 }
                 else if (ServiceDist == "gamma")
                 {
                     mean = x * y;                         // x = K, y = theta
                     variance = x * y * y;
-                    valid = mean > 0 && y >= 0 && (ServiceFormat != "params" || (x > 0 && y > 0));
+                    if (mean > 0 && y >= 0 && (ServiceFormat != "params" || (x > 0 && y > 0)))
+                    {
+                        valid = true;
+                    }
                 }
                 else if (ServiceDist == "normal")
                 {
                     variance = y * y;                     // y = standard deviation
-                    valid = mean > 0 && y >= 0;
+                    if (mean > 0 && y >= 0)
+                    {
+                        valid = true;
+                    }
                 }
                 else
                 {
                     mean = (x + y) / 2;                   // uniform
                     variance = (y - x) * (y - x) / 12;
-                    valid = x >= 0 && y > x;
+                    if (x >= 0 && y > x)
+                    {
+                        valid = true;
+                    }
                 }
 
                 if (valid)
@@ -381,8 +417,14 @@ namespace QueuingModelSimulator.Controllers
             string model = Model;
 
             // default values from our data, used only if the field was not sent at all
-            if (!Request.Form.ContainsKey("A1")) A1 = 0.313;
-            if (!Request.Form.ContainsKey("S1")) S1 = 1.40;
+            if (!Request.Form.ContainsKey("A1"))
+            {
+                A1 = 0.313;
+            }
+            if (!Request.Form.ContainsKey("S1"))
+            {
+                S1 = 1.40;
+            }
 
             ViewData["Model"] = model;
             ViewData["ArrivalDist"] = ArrivalDist;
@@ -403,7 +445,10 @@ namespace QueuingModelSimulator.Controllers
             }
 
             int servers = 1;
-            if (model == "mms" || model == "ggs" || model == "mgs") servers = Servers;
+            if (model == "mms" || model == "ggs" || model == "mgs")
+            {
+                servers = Servers;
+            }
 
             if (servers < 1 || servers > 30 || Customers < 1 || Customers > 2000 || Levels < 2 || Levels > 5)
             {
@@ -412,8 +457,14 @@ namespace QueuingModelSimulator.Controllers
             }
 
             // only the "G" sides may choose a distribution
-            if (model != "gg1" && model != "ggs") ArrivalDist = "exponential";
-            if (model == "mm1" || model == "mms") ServiceDist = "exponential";
+            if (model != "gg1" && model != "ggs")
+            {
+                ArrivalDist = "exponential";
+            }
+            if (model == "mm1" || model == "mms")
+            {
+                ServiceDist = "exponential";
+            }
 
             bool arrivalOk = false, serviceOk = false;
             double am = 0, arrivalVar = 0, sm = 0, serviceVar = 0;
@@ -424,13 +475,13 @@ namespace QueuingModelSimulator.Controllers
                 double y = A2 ?? 0;
                 double mean = x;
                 double variance = 0;
-                bool valid;
+                bool valid = false;
 
                 if (ArrivalDist == "exponential")
                 {
-                    valid = !(x <= 0);
-                    if (valid)
+                    if (x > 0)
                     {
+                        valid = true;
                         mean = 1 / x;
                         variance = mean * mean;
                     }
@@ -439,18 +490,27 @@ namespace QueuingModelSimulator.Controllers
                 {
                     mean = x * y;                         // x = K, y = theta
                     variance = x * y * y;
-                    valid = mean > 0 && y >= 0 && (x > 0 && y > 0);
+                    if (mean > 0 && y >= 0 && (x > 0 && y > 0))
+                    {
+                        valid = true;
+                    }
                 }
                 else if (ArrivalDist == "normal")
                 {
                     variance = y * y;                     // y = standard deviation
-                    valid = mean > 0 && y >= 0;
+                    if (mean > 0 && y >= 0)
+                    {
+                        valid = true;
+                    }
                 }
                 else
                 {
                     mean = (x + y) / 2;                   // uniform
                     variance = (y - x) * (y - x) / 12;
-                    valid = x >= 0 && y > x;
+                    if (x >= 0 && y > x)
+                    {
+                        valid = true;
+                    }
                 }
 
                 arrivalOk = valid;
@@ -464,13 +524,13 @@ namespace QueuingModelSimulator.Controllers
                 double y = S2 ?? 0;
                 double mean = x;
                 double variance = 0;
-                bool valid;
+                bool valid = false;
 
                 if (ServiceDist == "exponential")
                 {
-                    valid = !(x <= 0);
-                    if (valid)
+                    if (x > 0)
                     {
+                        valid = true;
                         mean = x;
                         variance = mean * mean;
                     }
@@ -479,18 +539,27 @@ namespace QueuingModelSimulator.Controllers
                 {
                     mean = x * y;                         // x = K, y = theta
                     variance = x * y * y;
-                    valid = mean > 0 && y >= 0 && (x > 0 && y > 0);
+                    if (mean > 0 && y >= 0 && (x > 0 && y > 0))
+                    {
+                        valid = true;
+                    }
                 }
                 else if (ServiceDist == "normal")
                 {
                     variance = y * y;                     // y = standard deviation
-                    valid = mean > 0 && y >= 0;
+                    if (mean > 0 && y >= 0)
+                    {
+                        valid = true;
+                    }
                 }
                 else
                 {
                     mean = (x + y) / 2;                   // uniform
                     variance = (y - x) * (y - x) / 12;
-                    valid = x >= 0 && y > x;
+                    if (x >= 0 && y > x)
+                    {
+                        valid = true;
+                    }
                 }
 
                 serviceOk = valid;
@@ -519,7 +588,10 @@ namespace QueuingModelSimulator.Controllers
                 double term = Math.Exp(-mean), sum = 0;
                 for (int k = 0; k < 2000 && sum < 1 - 1e-10; k++)
                 {
-                    if (k > 0) term *= mean / k;
+                    if (k > 0)
+                    {
+                        term *= mean / k;
+                    }
                     sum += term;
                     table.Add(sum);
                 }
@@ -544,50 +616,59 @@ namespace QueuingModelSimulator.Controllers
                         double u = random.NextDouble();
                         int row = 0;
                         while (row < table.Count && !(u <= table[row])) row++;
-                        if (row == table.Count) row = table.Count - 1;
+                        if (row == table.Count)
+                        {
+                            row = table.Count - 1;
+                        }
                         g = row;
                     }
                     else
                     {
-                    if (ArrivalDist == "exponential")
-                    {
-                        g = -(1 / lambda) * Math.Log(1 - random.NextDouble());
-                    }
-                    else if (arrivalVar <= 0)
-                    {
-                        g = (1 / lambda);
-                    }
-                    else if (ArrivalDist == "gamma")
-                    {
-                        // Marsaglia-Tsang method
-                        double shape = (1 / lambda) * (1 / lambda) / arrivalVar;
-                        double k = shape;
-                        if (shape < 1) k = shape + 1;
-                        double d = k - 1.0 / 3, c = 1 / Math.Sqrt(9 * d);
-                        double draw;
-                        while (true)
+                        if (ArrivalDist == "exponential")
+                        {
+                            g = -(1 / lambda) * Math.Log(1 - random.NextDouble());
+                        }
+                        else if (arrivalVar <= 0)
+                        {
+                            g = (1 / lambda);
+                        }
+                        else if (ArrivalDist == "gamma")
+                        {
+                            // Marsaglia-Tsang method
+                            double shape = (1 / lambda) * (1 / lambda) / arrivalVar;
+                            double k = shape;
+                            if (shape < 1)
+                            {
+                                k = shape + 1;
+                            }
+                            double d = k - 1.0 / 3, c = 1 / Math.Sqrt(9 * d);
+                            double draw;
+                            while (true)
+                            {
+                                double z = Math.Sqrt(-2 * Math.Log(1 - random.NextDouble())) * Math.Cos(2 * Math.PI * random.NextDouble());
+                                double v = Math.Pow(1 + c * z, 3);
+                                if (v > 0 && Math.Log(1 - random.NextDouble()) < z * z / 2 + d - d * v + d * Math.Log(v))
+                                {
+                                    draw = d * v;
+                                    break;
+                                }
+                            }
+                            if (shape < 1)
+                            {
+                                draw = draw * Math.Pow(1 - random.NextDouble(), 1 / shape);
+                            }
+                            g = draw * arrivalVar / (1 / lambda);
+                        }
+                        else if (ArrivalDist == "normal")
                         {
                             double z = Math.Sqrt(-2 * Math.Log(1 - random.NextDouble())) * Math.Cos(2 * Math.PI * random.NextDouble());
-                            double v = Math.Pow(1 + c * z, 3);
-                            if (v > 0 && Math.Log(1 - random.NextDouble()) < z * z / 2 + d - d * v + d * Math.Log(v))
-                            {
-                                draw = d * v;
-                                break;
-                            }
+                            g = Math.Max(0, (1 / lambda) + Math.Sqrt(arrivalVar) * z);
                         }
-                        if (shape < 1) draw = draw * Math.Pow(1 - random.NextDouble(), 1 / shape);
-                        g = draw * arrivalVar / (1 / lambda);
-                    }
-                    else if (ArrivalDist == "normal")
-                    {
-                        double z = Math.Sqrt(-2 * Math.Log(1 - random.NextDouble())) * Math.Cos(2 * Math.PI * random.NextDouble());
-                        g = Math.Max(0, (1 / lambda) + Math.Sqrt(arrivalVar) * z);
-                    }
-                    else
-                    {
-                        double half = Math.Sqrt(3 * arrivalVar);
-                        g = Math.Max(0, (1 / lambda) - half + 2 * half * random.NextDouble());
-                    }
+                        else
+                        {
+                            double half = Math.Sqrt(3 * arrivalVar);
+                            g = Math.Max(0, (1 / lambda) - half + 2 * half * random.NextDouble());
+                        }
                     }
                     gap[i] = g;
                     time += g;
@@ -609,7 +690,10 @@ namespace QueuingModelSimulator.Controllers
                         // Marsaglia-Tsang method
                         double shape = (1 / mu) * (1 / mu) / serviceVar;
                         double k = shape;
-                        if (shape < 1) k = shape + 1;
+                        if (shape < 1)
+                        {
+                            k = shape + 1;
+                        }
                         double d = k - 1.0 / 3, c = 1 / Math.Sqrt(9 * d);
                         double draw;
                         while (true)
@@ -622,7 +706,10 @@ namespace QueuingModelSimulator.Controllers
                                 break;
                             }
                         }
-                        if (shape < 1) draw = draw * Math.Pow(1 - random.NextDouble(), 1 / shape);
+                        if (shape < 1)
+                        {
+                            draw = draw * Math.Pow(1 - random.NextDouble(), 1 / shape);
+                        }
                         duration = draw * serviceVar / (1 / mu);
                     }
                     else if (ServiceDist == "normal")
@@ -643,7 +730,10 @@ namespace QueuingModelSimulator.Controllers
             // ===== STEP 2: serve the same customers =====
             // run 0 = without priority, run 1 = with priority (only if priority was chosen)
             int runs = 1;
-            if (Priority != "none") runs = 2;
+            if (Priority != "none")
+            {
+                runs = 2;
+            }
 
             double[] totalTime = new double[runs], avgGap = new double[runs], avgService = new double[runs];
             double[] simWq = new double[runs], simW = new double[runs], simLq = new double[runs], simL = new double[runs];
@@ -653,14 +743,20 @@ namespace QueuingModelSimulator.Controllers
             for (int run = 0; run < runs; run++)
             {
                 string rule = Priority;
-                if (run == 0) rule = "none";
+                if (run == 0)
+                {
+                    rule = "none";
+                }
 
                 int[] priority = new int[count], server = new int[count], interrupted = new int[count];
                 double[] start = new double[count], end = new double[count], wait = new double[count];
                 double[] remaining = new double[count], since = new double[count];
                 for (int i = 0; i < count; i++)
                 {
-                    if (rule != "none") priority[i] = level[i];
+                    if (rule != "none")
+                    {
+                        priority[i] = level[i];
+                    }
                     remaining[i] = service[i];
                     start[i] = -1;
                 }
@@ -714,7 +810,10 @@ namespace QueuingModelSimulator.Controllers
                             int best = line[0];
                             foreach (int x in line)
                             {
-                                if (priority[x] < priority[best] || (priority[x] == priority[best] && x < best)) best = x;
+                                if (priority[x] < priority[best] || (priority[x] == priority[best] && x < best))
+                                {
+                                    best = x;
+                                }
                             }
                             line.Remove(best);
                             counter = done;
@@ -789,7 +888,10 @@ namespace QueuingModelSimulator.Controllers
                             changes.Add((since[chosen], 1));
                             changes.Add((now, -1));
                         }
-                        if (start[chosen] < 0) start[chosen] = now;
+                        if (start[chosen] < 0)
+                        {
+                            start[chosen] = now;
+                        }
                         server[chosen] = counter + 1;
                         since[chosen] = now;
                         busy[counter] = chosen;
@@ -801,16 +903,31 @@ namespace QueuingModelSimulator.Controllers
                 double last = 0, work = 0, gapSum = 0, waitSum = 0, turnSum = 0;
                 for (int i = 0; i < count; i++)
                 {
-                    if (end[i] > last) last = end[i];
+                    if (end[i] > last)
+                    {
+                        last = end[i];
+                    }
                     work += service[i];
-                    if (i > 0) gapSum += gap[i].Value;
+                    if (i > 0)
+                    {
+                        gapSum += gap[i].Value;
+                    }
                     waitSum += wait[i];
                     turnSum += end[i] - arrival[i];
-                    if (wait[i] > 1e-9) waited[run]++;
+                    if (wait[i] > 1e-9)
+                    {
+                        waited[run]++;
+                    }
                 }
                 totalTime[run] = last;
-                if (count > 1) avgGap[run] = gapSum / (count - 1);
-                if (last > 0) utilization[run] = work / (servers * last);
+                if (count > 1)
+                {
+                    avgGap[run] = gapSum / (count - 1);
+                }
+                if (last > 0)
+                {
+                    utilization[run] = work / (servers * last);
+                }
                 avgService[run] = work / count;
                 simWq[run] = waitSum / count;
                 simW[run] = turnSum / count;
@@ -843,14 +960,26 @@ namespace QueuingModelSimulator.Controllers
                     {
                         for (int i = 0; i < segServer.Count; i++)
                         {
-                            if (segServer[i] == s + 1) busyTime[s] += segEnd[i] - segStart[i];
+                            if (segServer[i] == s + 1)
+                            {
+                                busyTime[s] += segEnd[i] - segStart[i];
+                            }
                         }
                         for (int i = 0; i < count; i++)
                         {
-                            if (server[i] == s + 1) served[s]++;
+                            if (server[i] == s + 1)
+                            {
+                                served[s]++;
+                            }
                         }
-                        if (work > 0) share[s] = busyTime[s] / work;
-                        if (last > 0) busyOfTime[s] = busyTime[s] / last;
+                        if (work > 0)
+                        {
+                            share[s] = busyTime[s] / work;
+                        }
+                        if (last > 0)
+                        {
+                            busyOfTime[s] = busyTime[s] / last;
+                        }
                     }
 
                     ViewData["CustomerPriority"] = priority;
