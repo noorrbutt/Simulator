@@ -7,7 +7,7 @@ M/M/1, M/M/c, M/G/1, G/G/1, M/G/c, G/G/c.
 1. Install the .NET 11 SDK (check with `dotnet --version`).
 2. In this folder run:  `dotnet run`
 3. Open the link it prints (example: http://localhost:5000).
-   Internet is needed (Bootstrap and Chart.js load from CDN).
+   Works offline (Bootstrap and Chart.js are in wwwroot/lib).
 Or open `QueuingModelSimulator.csproj` in Visual Studio and press F5.
 
 ## Folder map
