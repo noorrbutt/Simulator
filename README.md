@@ -11,12 +11,20 @@ M/M/1, M/M/c, M/G/1, G/G/1, M/G/c, G/G/c.
 Or open `QueuingModelSimulator.csproj` in Visual Studio and press F5.
 
 ## Folder map
-- Controllers/QueueController.cs  all the logic: inputs, formulas and the simulator, written step by step
+- Controllers/CalculatorPage.cs    Calculator page: receives the form, shows the answers
+- Controllers/CalculatorInput.cs   Calculator: rate and variance from the typed values
+- Controllers/Formulas.cs          formulas of the six models (used by both pages)
+- Controllers/SimulationPage.cs    Simulator page: receives the form, runs the steps in order
+- Controllers/SimulationInput.cs   Simulator: average time and variance from the typed values
+- Controllers/CreateCustomers.cs   step 1: arrival and service times of the customers
+- Controllers/RandomTimes.cs       one random time from the chosen distribution
+- Controllers/ServeCustomers.cs    step 2: the event loop, with and without priority
+- Controllers/RunResults.cs        totals and averages of one run
 - Controllers/HomeController.cs   home page
 - Views/                          Calculator and Simulation pages, shared layout
 
 The code uses no model classes, services, interfaces or inheritance: only variables, arrays, if/else, loops and formulas.
-ASP.NET still requires the two controller classes.
+ASP.NET still requires the two controller classes. QueueController is split over the files above using `partial`.
 
 URLs: `/` (home), `/Queue/Calculator`, `/Queue/Simulation`
 
