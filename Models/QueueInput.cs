@@ -26,9 +26,9 @@ namespace QueuingModelSimulator.Models
         public string ServiceDist { get; set; } = "exponential";
         // exponential: A1 = arrival rate, S1 = mean time. uniform: min, max.
         // gamma: shape, scale. normal: mean, standard deviation.
-        public double? A1 { get; set; } = 1.29;
+        public double? A1 { get; set; } = 0.313;   // from our data
         public double? A2 { get; set; }
-        public double? S1 { get; set; } = 2.73;
+        public double? S1 { get; set; } = 1.40;    // from our data
         public double? S2 { get; set; }
         public int Servers { get; set; } = 2;
         public int? Customers { get; set; }               // G arrivals only; empty = 20

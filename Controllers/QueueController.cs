@@ -65,9 +65,9 @@ namespace QueuingModelSimulator.Controllers
                 input.A1 ?? 0, input.A2 ?? 0, out double am, out double av);
             bool s = DistributionHelper.Moments(p.ServiceDist, "params", "time",
                 input.S1 ?? 0, input.S2 ?? 0, out double sm, out double sv);
-            if (!a || !s || am > 500 || (!info.ArrivalGeneral && 1 / am > 500))
+            if (!a || !s || am > 500)
             {
-                page.Error = "Enter valid positive values (uniform needs maximum greater than minimum; arrival rate and arrival gap at most 500).";
+                page.Error = "Enter valid positive values (uniform needs maximum greater than minimum; average arrival gap at most 500 minutes).";
                 return View(page);
             }
             p.Lambda = 1 / am; p.ArrivalVar = av;

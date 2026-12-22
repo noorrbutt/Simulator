@@ -85,7 +85,7 @@ if (pr) { runs.Add(("Simulation with priority", r)); }
     <p class="small mb-0 mt-2">@(f.IsStable ? "The formula is for a long run, one shared line and no priority, so a short simulation will differ." : f.Message)</p>
     @if (Model.Input.Model[0] == 'm')
     {
-        <p class="small mb-0">The class table draws arrival gaps with an average of lambda minutes; the formula uses lambda as customers per minute.</p>
+        <p class="small mb-0">The class table draws whole-minute arrival gaps with an average of 1 / lambda minutes, so results can differ from the formula.</p>
     }
 </div>
 @if (pr)

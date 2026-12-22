@@ -8,8 +8,8 @@ namespace QueuingModelSimulator.Services
     {
         public List<SimCustomer> Create(SimInput input, QueueModelInfo model, QueueParameters p, Random random)
         {
-            // Class method (M arrivals): Poisson table with mean = arrival rate, one customer per row
-            var table = model.ArrivalGeneral ? null : PoissonTable(p.Lambda);
+            // Class method (M arrivals): Poisson table with mean gap = 1 / lambda, one customer per row
+            var table = model.ArrivalGeneral ? null : PoissonTable(1 / p.Lambda);
             int count = table != null ? Math.Max(1, table.Count - 1) : input.Customers ?? 20;
             var list = new List<SimCustomer>();
             double time = 0;
