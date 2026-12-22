@@ -81,6 +81,8 @@ var simL = (double[])ViewData["SimL"];
 var utilization = (double[])ViewData["Utilization"];
 
 var count = (int)ViewData["Count"];
+var total = ((double[])ViewData["TotalTime"])[shownRun];
+var avgGap = ((double[])ViewData["AvgGap"])[shownRun];
 var gap = (double?[])ViewData["Gap"];
 var arrival = (double[])ViewData["Arrival"];
 var service = (double[])ViewData["Service"];
@@ -93,7 +95,6 @@ var wait = (double[])ViewData["CustomerWait"];
 
 var served = (int[])ViewData["Served"];
 var busyTime = (double[])ViewData["BusyTime"];
-var share = (double[])ViewData["Share"];
 var busyOfTime = (double[])ViewData["BusyOfTime"];
 <div class="box table-responsive"><h6 class="fw-bold">Model and simulation results</h6>
     <table class="table table-sm mb-0">
@@ -102,7 +103,7 @@ var busyOfTime = (double[])ViewData["BusyOfTime"];
         <tr><td>W (@unit)</td><td>@(stable ? T((double)ViewData["W"]) : "-")</td>@foreach (var x in runs) { <td>@T(simW[x.Run])</td> }</tr>
         <tr><td>Lq</td><td>@(stable ? ((double)ViewData["Lq"]).ToString("F4") : "-")</td>@foreach (var x in runs) { <td>@simLq[x.Run].ToString("F4")</td> }</tr>
         <tr><td>L</td><td>@(stable ? ((double)ViewData["L"]).ToString("F4") : "-")</td>@foreach (var x in runs) { <td>@simL[x.Run].ToString("F4")</td> }</tr>
-        <tr><td>Busy share of time (rho)</td><td>@(((double)ViewData["Rho"] * 100).ToString("F1"))%</td>@foreach (var x in runs) { <td>@((utilization[x.Run] * 100).ToString("F1"))%</td> }</tr>
+        <tr><td>Server utilization (rho)</td><td>@(((double)ViewData["Rho"] * 100).ToString("F1"))%</td>@foreach (var x in runs) { <td>@((utilization[x.Run] * 100).ToString("F1"))%</td> }</tr>
     </table>
     <p class="small mb-0 mt-2">@(stable ? "The formula is for a long run, one shared line and no priority, so a short simulation will differ." : (string)ViewData["Message"])</p>
     @if (model[0] == 'm')
@@ -147,19 +148,43 @@ var busyOfTime = (double[])ViewData["BusyOfTime"];
     <div>Longest queue<b>@(((int[])ViewData["MaxQueue"])[shownRun])</b></div>
     <div>Queue length Lq<b>@simLq[shownRun].ToString("F4")</b></div>
     <div>In system L<b>@simL[shownRun].ToString("F4")</b></div>
-    <div>Busy % of time<b>@((utilization[shownRun] * 100).ToString("F1"))%</b></div>
+    <div>Server utilization<b>@((utilization[shownRun] * 100).ToString("F1"))%</b></div>
 </div>
-<div class="box table-responsive"><table class="table table-sm table-hover mb-0">
-        <tr><th>Counter</th><th>Served</th><th>Busy time</th><th>Utilization</th><th>Busy % of time</th></tr>
-        @for (int s = 0; s < share.Length; s++)
+<div class="box table-responsive"><h6 class="fw-bold">Server utilization</h6>
+    <table class="table table-sm table-hover mb-0">
+        <tr><th>Counter</th><th>Served</th><th>Busy time (@unit)</th><th>Busy time / total simulation time</th><th>Utilization</th></tr>
+        @for (int s = 0; s < busyOfTime.Length; s++)
         {
-            <tr><td>@(s + 1)</td><td>@served[s]</td><td>@T(busyTime[s])</td><td>@((share[s] * 100).ToString("F1"))%</td><td>@((busyOfTime[s] * 100).ToString("F1"))%</td></tr>
+            <tr><td>@(s + 1)</td><td>@served[s]</td><td>@T(busyTime[s])</td><td>@T(busyTime[s]) / @T(total)</td><td>@((busyOfTime[s] * 100).ToString("F1"))%</td></tr>
         }
-    </table></div>
-    <p class="small mt-2">Utilization = the counter's service time / service time of all counters (adds to 100%). Busy % of time = busy time / total time.</p>
+        <tr class="fw-bold"><td>Average</td><td>@count</td><td>@T(busyTime.Sum())</td><td>@T(busyTime.Sum()) / (@busyTime.Length × @T(total))</td><td>@((utilization[shownRun] * 100).ToString("F1"))%</td></tr>
+    </table>
+</div>
+
+<div class="box table-responsive"><h6 class="fw-bold">How the simulation values were calculated (@runs[shownRun].Name.ToLower())</h6>
+    <table class="table table-sm mb-0">
+        <tr><th>Value</th><th>Formula</th><th>With numbers</th><th>Result</th></tr>
+        @if (count > 1)
+        {
+            <tr><td>Avg inter-arrival (@unit)</td><td>sum of inter-arrival times / (customers − 1)</td><td>@T(avgGap * (count - 1)) / @(count - 1)</td><td>@T(avgGap)</td></tr>
+        }
+        <tr><td>Avg service (@unit)</td><td>sum of service times / customers</td><td>@T(service.Sum()) / @count</td><td>@T(service.Sum() / count)</td></tr>
+        <tr><td>Wq (@unit)</td><td>total waiting time / customers</td><td>@T(simWq[shownRun] * count) / @count</td><td>@T(simWq[shownRun])</td></tr>
+        <tr><td>W (@unit)</td><td>total time in system / customers</td><td>@T(simW[shownRun] * count) / @count</td><td>@T(simW[shownRun])</td></tr>
+        <tr><td>Lq</td><td>total waiting time / total simulation time</td><td>@T(simWq[shownRun] * count) / @T(total)</td><td>@simLq[shownRun].ToString("F4")</td></tr>
+        <tr><td>L</td><td>total time in system / total simulation time</td><td>@T(simW[shownRun] * count) / @T(total)</td><td>@simL[shownRun].ToString("F4")</td></tr>
+    </table>
+</div>
+
+@if (stable)
+{
+    ViewData["K"] = k;
+    ViewData["TimeUnit"] = unit;
+    @await Html.PartialAsync("_Formulas")
+}
 
     <div class="box">
-    <div style="overflow-x:auto"><div style="height:@(100 + 40 * share.Length)px; min-width:@(Math.Min(count * 14, 12000))px"><canvas id="gantt"></canvas></div></div></div>
+    <div style="overflow-x:auto"><div style="height:@(100 + 40 * busyOfTime.Length)px; min-width:@(Math.Min(count * 14, 12000))px"><canvas id="gantt"></canvas></div></div></div>
     <div class="box">
     <canvas id="queue" height="90"></canvas></div>
     <div class="box">
@@ -187,7 +212,7 @@ var busyOfTime = (double[])ViewData["BusyOfTime"];
     var segEnd = (List<double>)ViewData["SegEnd"];
     var stepTime = (List<double>)ViewData["StepTime"];
     var stepLength = (List<double>)ViewData["StepLength"];
-    var share = (double[])ViewData["Share"];
+    var busyOfTime = (double[])ViewData["BusyOfTime"];
 
     var bars = new List<object>();
     for (int n = 0; n < segCustomer.Count; n++)
@@ -199,19 +224,14 @@ var busyOfTime = (double[])ViewData["BusyOfTime"];
     {
         points.Add(new { x = stepTime[n] * k, y = stepLength[n] });
     }
-    var percents = new List<double>();
-    double shareSum = 0;
-    for (int n = 0; n < share.Length; n++)
-    {
-        percents.Add(Math.Round(share[n] * 100, 1));
-        shareSum += share[n];
-    }
+    var percents = busyOfTime.Select(u => Math.Round(u * 100, 1)).ToList();
+    var average = ((double[])ViewData["Utilization"]).Last() * 100;
 <script>
     const jobs = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(bars));
     const steps = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(points));
-    const share = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(percents));
+    const busy = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(percents));
     Chart.defaults.color = "#000";
-    const unit = "@unit", total = @((shareSum * 100).ToString("F1"));
+    const unit = "@unit", average = @average.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
     const sky = "#87ceeb";
     const title = text => ({ display: true, text: text, font: { size: 16 } });
     const axis = (text, grid) => ({ title: { display: true, text: text }, border: { color: "#000", dash: grid ? [4, 3] : [] }, grid: { display: grid, color: "#ccc" } });
@@ -223,7 +243,7 @@ var busyOfTime = (double[])ViewData["BusyOfTime"];
 
     new Chart(document.getElementById("gantt"), {
         type: "bar",
-        data: { labels: share.map((v, k) => "Counter " + (k + 1)), datasets: [{ data: jobs, backgroundColor: sky, borderColor: "#000", borderWidth: 1, borderSkipped: false, grouped: false, barPercentage: 0.8 }] },
+        data: { labels: busy.map((v, k) => "Counter " + (k + 1)), datasets: [{ data: jobs, backgroundColor: sky, borderColor: "#000", borderWidth: 1, borderSkipped: false, grouped: false, barPercentage: 0.8 }] },
         options: { indexAxis: "y", maintainAspectRatio: false, ...options("Gantt Chart",
             { type: "linear", min: 0, ...axis("Time (" + unit + ")", true), ticks: { minRotation: 45 } }, axis("Counters", true)) },
         plugins: [labelBars((ctx, bar, k) => { if (Math.abs(bar.x - bar.base) > 16) ctx.fillText(jobs[k].n, Math.min(bar.x, bar.base) + 2, bar.y + 4); })]
@@ -234,11 +254,11 @@ var busyOfTime = (double[])ViewData["BusyOfTime"];
         options: options("Queue length over time",
             { type: "linear", min: 0, ...axis("Time (" + unit + ")", false) }, { beginAtZero: true, suggestedMax: 1, ...axis("Customers in queue", false) })
     });
-    const bars = share.concat(total);
+    const bars = busy.concat(average);
     new Chart(document.getElementById("util"), {
         type: "bar",
-        data: { labels: share.map((v, k) => "C" + (k + 1)).concat("Total"), datasets: [{ data: bars, backgroundColor: sky, borderColor: "#00f", borderWidth: 1, borderSkipped: false }] },
-        options: options("Utilization chart", axis("Counter", false), { min: 0, max: 110, ...axis("Share of total service time (%)", false) }),
+        data: { labels: busy.map((v, k) => "C" + (k + 1)).concat("Average"), datasets: [{ data: bars, backgroundColor: sky, borderColor: "#00f", borderWidth: 1, borderSkipped: false }] },
+        options: options("Server utilization", axis("Counter", false), { min: 0, max: 110, ...axis("Busy time / total simulation time (%)", false) }),
         plugins: [labelBars((ctx, bar, k) => ctx.fillText(bars[k].toFixed(1) + "%", bar.x - 15, bar.y - 5))]
     });
 </script>

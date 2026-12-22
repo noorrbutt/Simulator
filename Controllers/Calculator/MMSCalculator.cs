@@ -18,9 +18,6 @@ namespace QueuingModelSimulator.Controllers
             // step 2: the M/M/S formulas (below)
             double? p0, probWait;
             MMSFormulas(lambda, mu, servers, arrivalVar, serviceVar, out p0, out probWait);
-
-            // step 3: send the numbers to the page
-            ShowCalculatorNumbers(lambda, mu, servers, arrivalVar, serviceVar, p0, probWait);
         }
 
         // M/M/S formulas, used by the calculator and by the simulator page
@@ -64,10 +61,13 @@ namespace QueuingModelSimulator.Controllers
                         last = last * a / k;
                     }
                     last = last / (1 - a / servers);
+                    ViewData["ErlangSum"] = sum;
+                    ViewData["ErlangLast"] = last;
 
                     p0 = 1 / (sum + last);
                     probWait = last / (sum + last);
                     double wqMMc = probWait.Value / (servers * mu - lambda);
+                    ViewData["WqMMc"] = wqMMc;
 
                     wq = wqMMc;
 
@@ -78,6 +78,7 @@ namespace QueuingModelSimulator.Controllers
             }
 
             ShowResults(stable, message, rho, l, lq, w, wq);
+            ShowFormulaInputs(lambda, mu, servers, arrivalVar, serviceVar, p0, probWait);
         }
     }
 }

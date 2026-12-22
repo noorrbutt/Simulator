@@ -192,7 +192,7 @@ namespace QueuingModelSimulator.Controllers
                 if (run == runs - 1)
                 {
                     int[] served = new int[servers];
-                    double[] busyTime = new double[servers], share = new double[servers], busyOfTime = new double[servers];
+                    double[] busyTime = new double[servers], busyOfTime = new double[servers];
                     for (int s = 0; s < servers; s++)
                     {
                         for (int i = 0; i < segServer.Count; i++)
@@ -208,10 +208,6 @@ namespace QueuingModelSimulator.Controllers
                             {
                                 served[s]++;
                             }
-                        }
-                        if (work > 0)
-                        {
-                            share[s] = busyTime[s] / work;
                         }
                         if (last > 0)
                         {
@@ -233,7 +229,6 @@ namespace QueuingModelSimulator.Controllers
                     ViewData["StepLength"] = stepLength;
                     ViewData["Served"] = served;
                     ViewData["BusyTime"] = busyTime;
-                    ViewData["Share"] = share;
                     ViewData["BusyOfTime"] = busyOfTime;
                 }
             }

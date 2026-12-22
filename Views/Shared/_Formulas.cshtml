@@ -1,0 +1,102 @@
+@{
+    // Only displays the formulas. The results are calculated in Controllers/Calculator.
+    var model = (string)ViewData["Model"];
+    var unit = (string)ViewData["TimeUnit"];
+    var k = (double)ViewData["K"];
+    double D(string key) => (double)ViewData[key];
+    string N(double v) => v.ToString("F4");
+
+    var lambda = D("Lambda") / k;
+    var mu = D("Mu") / k;
+    var c = (int)ViewData["ResultServers"];
+    var rho = D("Rho");
+    var ca2 = D("Ca2");
+    var cs2 = D("Cs2");
+    var lq = D("Lq");
+    var l = D("L");
+    var wq = D("Wq") * k;
+    var w = D("W") * k;
+    var multi = model[2] == 's';
+
+    var rows = new List<(string Name, string Formula, string Values, string Result)>
+    {
+        ("Arrival rate λ (per " + unit + ")", "1 / mean inter-arrival time", "1 / " + N(1 / lambda), N(lambda)),
+        ("Service rate μ (per " + unit + ", per server)", "1 / mean service time", "1 / " + N(1 / mu), N(mu)),
+        ("Utilization ρ", multi ? "λ / (c μ)" : "λ / μ", multi ? $"{N(lambda)} / ({c} × {N(mu)})" : $"{N(lambda)} / {N(mu)}", N(rho)),
+        ("Idle proportion", "1 − ρ", $"1 − {N(rho)}", N(1 - rho))
+    };
+    if (model[0] == 'g')
+    {
+        rows.Add(("Ca²", "inter-arrival variance × λ²", $"{N(ca2 / (lambda * lambda))} × {N(lambda)}²", N(ca2)));
+    }
+    if (model[1] == 'g')
+    {
+        rows.Add(("Cs²", "service variance × μ²", $"{N(cs2 / (mu * mu))} × {N(mu)}²", N(cs2)));
+    }
+
+    if (multi)
+    {
+        var a = lambda / mu;
+        var sum = D("ErlangSum");
+        var last = D("ErlangLast");
+        var p0 = (double)ViewData["P0"];
+        var pw = (double)ViewData["ProbWait"];
+        var base_ = D("WqMMc") * k;
+        rows.Add(("Offered load a", "λ / μ", $"{N(lambda)} / {N(mu)}", N(a)));
+        rows.Add(("P0", "1 / [ Σ(n = 0 to c−1) aⁿ/n! + aᶜ / (c! (1 − ρ)) ]", $"1 / [ {N(sum)} + {N(last)} ]", N(p0)));
+        rows.Add(("P(customer waits)", "P0 × aᶜ / (c! (1 − ρ))", $"{N(p0)} × {N(last)}", N(pw)));
+        rows.Add((model == "mms" ? "Wq" : "Wq of M/M/c", "P(wait) / (c μ − λ)", $"{N(pw)} / ({c} × {N(mu)} − {N(lambda)})", N(base_)));
+        if (model == "mgs")
+        {
+            rows.Add(("Wq (Allen-Cunneen, approximate)", "Wq(M/M/c) × (1 + Cs²) / 2", $"{N(base_)} × (1 + {N(cs2)}) / 2", N(wq)));
+        }
+        if (model == "ggs")
+        {
+            rows.Add(("Wq (Allen-Cunneen, approximate)", "Wq(M/M/c) × (Ca² + Cs²) / 2", $"{N(base_)} × ({N(ca2)} + {N(cs2)}) / 2", N(wq)));
+        }
+        rows.Add(("Lq", "λ × Wq", $"{N(lambda)} × {N(wq)}", N(lq)));
+        rows.Add(("W", "Wq + 1 / μ", $"{N(wq)} + 1 / {N(mu)}", N(w)));
+        rows.Add(("L", "λ × W", $"{N(lambda)} × {N(w)}", N(l)));
+    }
+    else
+    {
+        rows.Add(("P0", "1 − ρ", $"1 − {N(rho)}", N(1 - rho)));
+        rows.Add(("P(customer waits)", "ρ", N(rho), N(rho)));
+        if (model == "mm1")
+        {
+            rows.Add(("Lq", "ρ² / (1 − ρ)", $"{N(rho)}² / (1 − {N(rho)})", N(lq)));
+            rows.Add(("L", "ρ / (1 − ρ)", $"{N(rho)} / (1 − {N(rho)})", N(l)));
+            rows.Add(("Wq", "ρ / (μ − λ)", $"{N(rho)} / ({N(mu)} − {N(lambda)})", N(wq)));
+            rows.Add(("W", "1 / (μ − λ)", $"1 / ({N(mu)} − {N(lambda)})", N(w)));
+        }
+        else
+        {
+            if (model == "mg1")
+            {
+                var variance = cs2 / (mu * mu);
+                rows.Add(("Lq (Pollaczek-Khinchine)", "(λ² σs² + ρ²) / (2 (1 − ρ)), σs² = service variance",
+                    $"({N(lambda)}² × {N(variance)} + {N(rho)}²) / (2 × (1 − {N(rho)}))", N(lq)));
+                rows.Add(("Wq", "Lq / λ", $"{N(lq)} / {N(lambda)}", N(wq)));
+            }
+            else
+            {
+                rows.Add(("Wq (Marchal, approximate)", "ρ² (1 + Cs²)(Ca² + ρ² Cs²) / (2 λ (1 − ρ)(1 + ρ² Cs²))",
+                    $"{N(rho)}² × (1 + {N(cs2)}) × ({N(ca2)} + {N(rho)}² × {N(cs2)}) / (2 × {N(lambda)} × (1 − {N(rho)}) × (1 + {N(rho)}² × {N(cs2)}))", N(wq)));
+                rows.Add(("Lq", "λ × Wq", $"{N(lambda)} × {N(wq)}", N(lq)));
+            }
+            rows.Add(("W", "Wq + 1 / μ", $"{N(wq)} + 1 / {N(mu)}", N(w)));
+            rows.Add(("L", "λ × W", $"{N(lambda)} × {N(w)}", N(l)));
+        }
+    }
+}
+<div class="box table-responsive mt-3">
+    <h6 class="fw-bold">How the model values were calculated</h6>
+    <table class="table table-sm mb-0">
+        <tr><th>Value</th><th>Formula</th><th>With numbers</th><th>Result</th></tr>
+        @foreach (var row in rows)
+        {
+            <tr><td>@row.Name</td><td>@row.Formula</td><td>@row.Values</td><td class="fw-bold">@row.Result</td></tr>
+        }
+    </table>
+    <p class="small mb-0 mt-2">Times are in @unit. Numbers are rounded to 4 decimals.</p>
+</div>

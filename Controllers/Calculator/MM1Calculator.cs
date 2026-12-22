@@ -18,9 +18,6 @@ namespace QueuingModelSimulator.Controllers
             // step 2: the M/M/1 formulas (below)
             double? p0, probWait;
             MM1Formulas(lambda, mu, servers, arrivalVar, serviceVar, out p0, out probWait);
-
-            // step 3: send the numbers to the page
-            ShowCalculatorNumbers(lambda, mu, servers, arrivalVar, serviceVar, p0, probWait);
         }
 
         // M/M/1 formulas, used by the calculator and by the simulator page
@@ -58,6 +55,7 @@ namespace QueuingModelSimulator.Controllers
             }
 
             ShowResults(stable, message, rho, l, lq, w, wq);
+            ShowFormulaInputs(lambda, mu, servers, arrivalVar, serviceVar, p0, probWait);
         }
     }
 }

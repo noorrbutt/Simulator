@@ -52,35 +52,9 @@
 }
 else if (ViewData["HasResult"] != null)
 {
-    var lambda = (double)ViewData["Lambda"];
-    var mu = (double)ViewData["Mu"];
-    var rho = (double)ViewData["Rho"];
-    var p0 = (double?)ViewData["P0"];
-    var probWait = (double?)ViewData["ProbWait"];
-    var ca2 = (double)ViewData["Ca2"];
-    var cs2 = (double)ViewData["Cs2"];
-    var lq = (double)ViewData["Lq"];
-    var l = (double)ViewData["L"];
-    var wq = (double)ViewData["Wq"];
-    var w = (double)ViewData["W"];
-<pre class="mt-3">
-Lambda (per @shown)        = @((lambda / k).ToString("F4"))
-Mu (per @shown, per server)= @((mu / k).ToString("F4"))
-Utilization rho         = @rho.ToString("F4")
-Idle proportion         = @((1 - rho).ToString("F4"))
-P0                      = @(p0?.ToString("F4") ?? "-")
-P(customer waits)       = @(probWait?.ToString("F4") ?? "-")
-Inter-arrival variance  = @((ca2 / (lambda * lambda) * k * k).ToString("F4")) @(shown)^2
-Service variance        = @((cs2 / (mu * mu) * k * k).ToString("F4")) @(shown)^2
-Ca^2                    = @ca2.ToString("F4")
-Cs^2                    = @cs2.ToString("F4")
-Lq (customers)          = @lq.ToString("F4")
-L (customers)           = @l.ToString("F4")
-Wq (@shown)                = @((wq * k).ToString("F4"))
-W (@shown)                 = @((w * k).ToString("F4"))
-
-Average customer: waits @((wq * k).ToString("F4")), service @((k / mu).ToString("F4")), turnaround @((w * k).ToString("F4")) @shown
-</pre>
+    ViewData["K"] = k;
+    ViewData["TimeUnit"] = shown;
+    @await Html.PartialAsync("_Formulas")
 }
 
 @section Scripts {

@@ -78,7 +78,7 @@ namespace QueuingModelSimulator.Controllers
         }
 
         // shared by the six calculator files
-        private void ShowCalculatorNumbers(double lambda, double mu, int servers,
+        private void ShowFormulaInputs(double lambda, double mu, int servers,
             double arrivalVar, double serviceVar, double? p0, double? probWait)
         {
             ViewData["HasResult"] = true;
