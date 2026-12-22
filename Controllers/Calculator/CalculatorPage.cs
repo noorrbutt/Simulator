@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace QueuingModelSimulator.Controllers
 {
-    // Calculator page: receives the form and shows the answers.
+    // Calculator page: receives the form and picks the model.
     public partial class QueueController : Controller
     {
         [HttpGet]
@@ -48,42 +48,59 @@ namespace QueuingModelSimulator.Controllers
             ViewData["S2"] = S2;
             ViewData["Servers"] = Servers;
 
-            // only the "G" sides may choose a distribution
-            if (model != "gg1" && model != "ggs")
+            // each model has its own file in this folder
+            if (model == "mm1")
             {
-                ArrivalDist = "exponential";
+                CalculateMM1(A1, A2, S1, S2, ExpMode);
             }
-            if (model == "mm1" || model == "mms")
+            else if (model == "mms")
             {
-                ServiceDist = "exponential";
+                CalculateMMS(A1, A2, S1, S2, Servers, ExpMode);
             }
-
-            int servers = 1;
-            if (model == "mms" || model == "ggs" || model == "mgs")
+            else if (model == "mg1")
             {
-                servers = Math.Clamp(Servers ?? 0, 0, 200);
+                CalculateMG1(A1, A2, S1, S2, ExpMode, ServiceDist, ServiceFormat);
+            }
+            else if (model == "gg1")
+            {
+                CalculateGG1(A1, A2, S1, S2, ExpMode, ArrivalDist, ArrivalFormat, ServiceDist, ServiceFormat);
+            }
+            else if (model == "ggs")
+            {
+                CalculateGGS(A1, A2, S1, S2, Servers, ExpMode, ArrivalDist, ArrivalFormat, ServiceDist, ServiceFormat);
+            }
+            else if (model == "mgs")
+            {
+                CalculateMGS(A1, A2, S1, S2, Servers, ExpMode, ServiceDist, ServiceFormat);
             }
 
-            double lambda = 0, mu = 0, arrivalVar = 0, serviceVar = 0;
+            return View();
+        }
 
-            // ----- Arrival and service time (see CalculatorInput.cs) -----
-            ReadCalculatorTime(A1, A2, ArrivalDist, ArrivalFormat, ExpMode, ref lambda, ref arrivalVar);
-            ReadCalculatorTime(S1, S2, ServiceDist, ServiceFormat, ExpMode, ref mu, ref serviceVar);
-
-            // ----- formulas (see Formulas.cs) -----
-            double ca2, cs2;
-            double? p0, probWait;
-            ApplyFormulas(model, lambda, mu, servers, arrivalVar, serviceVar, out ca2, out cs2, out p0, out probWait);
-
+        // shared by the six calculator files
+        private void ShowCalculatorNumbers(double lambda, double mu, int servers,
+            double arrivalVar, double serviceVar, double? p0, double? probWait)
+        {
             ViewData["HasResult"] = true;
             ViewData["Lambda"] = lambda;
             ViewData["Mu"] = mu;
             ViewData["ResultServers"] = servers;
-            ViewData["Ca2"] = ca2;
-            ViewData["Cs2"] = cs2;
+            ViewData["Ca2"] = arrivalVar * lambda * lambda;
+            ViewData["Cs2"] = serviceVar * mu * mu;
             ViewData["P0"] = p0;
             ViewData["ProbWait"] = probWait;
-            return View();
+        }
+
+        // shared by the six model formulas
+        private void ShowResults(bool stable, string message, double rho, double l, double lq, double w, double wq)
+        {
+            ViewData["Stable"] = stable;
+            ViewData["Message"] = message;
+            ViewData["Rho"] = rho;
+            ViewData["L"] = l;
+            ViewData["Lq"] = lq;
+            ViewData["W"] = w;
+            ViewData["Wq"] = wq;
         }
     }
 }

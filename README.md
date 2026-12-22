@@ -11,15 +11,11 @@ M/M/1, M/M/c, M/G/1, G/G/1, M/G/c, G/G/c.
 Or open `QueuingModelSimulator.csproj` in Visual Studio and press F5.
 
 ## Folder map
-- Controllers/CalculatorPage.cs    Calculator page: receives the form, shows the answers
-- Controllers/CalculatorInput.cs   Calculator: rate and variance from the typed values
-- Controllers/Formulas.cs          formulas of the six models (used by both pages)
-- Controllers/SimulationPage.cs    Simulator page: receives the form, runs the steps in order
-- Controllers/SimulationInput.cs   Simulator: average time and variance from the typed values
-- Controllers/CreateCustomers.cs   step 1: arrival and service times of the customers
-- Controllers/RandomTimes.cs       one random time from the chosen distribution
-- Controllers/ServeCustomers.cs    step 2: the event loop, with and without priority
-- Controllers/RunResults.cs        totals and averages of one run
+- Controllers/Calculator/   one file per model (MM1Calculator.cs ... MGSCalculator.cs),
+  plus CalculatorPage.cs (form) and CalculatorInput.cs (rate and variance)
+- Controllers/Simulator/    one file per model (MM1Simulator.cs ... MGSSimulator.cs),
+  plus SimulationPage.cs (form), RunSimulation.cs (common steps), SimulationInput.cs,
+  CreateCustomers.cs, RandomTimes.cs, ServeCustomers.cs, RunResults.cs
 - Controllers/HomeController.cs   home page
 - Views/                          Calculator and Simulation pages, shared layout
 
@@ -27,6 +23,15 @@ The code uses no model classes, services, interfaces or inheritance: only variab
 ASP.NET still requires the two controller classes. QueueController is split over the files above using `partial`.
 
 URLs: `/` (home), `/Queue/Calculator`, `/Queue/Simulation`
+
+## Who explains what
+| Member | Model files (Calculator + Simulator) |
+|---|---|
+| Noor | MM1, and how the project is put together |
+| Omaima | MMS, MG1 |
+| Aroosa | GG1 |
+| Aliza | GGS |
+| Hafsa | MGS |
 
 ## Inputs and formulas
 All times are in minutes. Distributions: exponential, gamma, normal, uniform (parameters, mean + variance, or mean + CV²).
