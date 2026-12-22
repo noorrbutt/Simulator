@@ -1,0 +1,3 @@
+*.cache
+/obj/Debug/net11.0
+/obj/Debug

@@ -13,11 +13,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\noorr\\Downloads\\QueuingModelSimulator_v2\\QueuingModelSimulator\\QueuingModelSimulator.csproj",
+      "projectUniqueName": "C:\\GitHub\\Simulator\\QueuingModelSimulator.csproj",
       "projectName": "QueuingModelSimulator",
-      "projectPath": "C:\\Users\\noorr\\Downloads\\QueuingModelSimulator_v2\\QueuingModelSimulator\\QueuingModelSimulator.csproj",
+      "projectPath": "C:\\GitHub\\Simulator\\QueuingModelSimulator.csproj",
       "packagesPath": "C:\\Users\\noorr\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\noorr\\Downloads\\QueuingModelSimulator_v2\\QueuingModelSimulator\\obj\\",
+      "outputPath": "C:\\GitHub\\Simulator\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\noorr\\AppData\\Roaming\\NuGet\\NuGet.Config"

@@ -12,37 +12,37 @@ build_property.EntryPointFilePath =
 build_property._SupportedPlatformList = Linux,macOS,Windows
 build_property.RootNamespace = QueuingModelSimulator
 build_property.RootNamespace = QueuingModelSimulator
-build_property.ProjectDir = C:\Users\noorr\Downloads\QueuingModelSimulator_v2\QueuingModelSimulator\
+build_property.ProjectDir = C:\GitHub\Simulator\
 build_property.EnableComHosting = 
 build_property.EnableGeneratedComInterfaceComImportInterop = 
 build_property.RazorLangVersion = 11.0
 build_property.SupportLocalizedComponentNames = 
 build_property.GenerateRazorMetadataSourceChecksumAttributes = 
-build_property.MSBuildProjectDirectory = C:\Users\noorr\Downloads\QueuingModelSimulator_v2\QueuingModelSimulator
+build_property.MSBuildProjectDirectory = C:\GitHub\Simulator
 build_property._RazorSourceGeneratorDebug = 
 build_property.EffectiveAnalysisLevelStyle = 11.0
 build_property.EnableCodeStyleSeverity = 
 
-[C:/Users/noorr/Downloads/QueuingModelSimulator_v2/QueuingModelSimulator/Views/Home/Index.cshtml]
+[C:/GitHub/Simulator/Views/Home/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxJbmRleC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/noorr/Downloads/QueuingModelSimulator_v2/QueuingModelSimulator/Views/Queue/Calculator.cshtml]
+[C:/GitHub/Simulator/Views/Queue/Calculator.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUXVldWVcQ2FsY3VsYXRvci5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/noorr/Downloads/QueuingModelSimulator_v2/QueuingModelSimulator/Views/Queue/Simulation.cshtml]
+[C:/GitHub/Simulator/Views/Queue/Simulation.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUXVldWVcU2ltdWxhdGlvbi5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/noorr/Downloads/QueuingModelSimulator_v2/QueuingModelSimulator/Views/Shared/_Layout.cshtml]
+[C:/GitHub/Simulator/Views/Shared/_Layout.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9MYXlvdXQuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/noorr/Downloads/QueuingModelSimulator_v2/QueuingModelSimulator/Views/_ViewImports.cshtml]
+[C:/GitHub/Simulator/Views/_ViewImports.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/noorr/Downloads/QueuingModelSimulator_v2/QueuingModelSimulator/Views/_ViewStart.cshtml]
+[C:/GitHub/Simulator/Views/_ViewStart.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcX1ZpZXdTdGFydC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
