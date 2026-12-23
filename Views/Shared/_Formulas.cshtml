@@ -25,6 +25,8 @@
         ("Utilization ρ", multi ? "λ / (c μ)" : "λ / μ", multi ? $"{N(lambda)} / ({c} × {N(mu)})" : $"{N(lambda)} / {N(mu)}", N(rho)),
         ("Idle proportion", "1 − ρ", $"1 − {N(rho)}", N(1 - rho))
     };
+    rows.Add(("Inter-arrival variance (" + unit + "²)", "Ca² / λ²", $"{N(ca2)} / {N(lambda)}²", N(ca2 / (lambda * lambda))));
+    rows.Add(("Service variance (" + unit + "²)", "Cs² / μ²", $"{N(cs2)} / {N(mu)}²", N(cs2 / (mu * mu))));
     if (model[0] == 'g')
     {
         rows.Add(("Ca²", "inter-arrival variance × λ²", $"{N(ca2 / (lambda * lambda))} × {N(lambda)}²", N(ca2)));
