@@ -40,7 +40,7 @@ M/M/1, M/M/c: exact. M/G/1: Pollaczek-Khinchine. G/G/1: Marchal. M/G/c, G/G/c: W
 ## Simulator
 Pick one of the six models. M/M/1, M/G/1, G/G/1 use 1 counter; the "c" models use the number you enter. All counters share one waiting line.
 - **Priority:** without, non-preemptive, or preemptive. Priorities 1 (highest) to N are given randomly. Both runs use the same customers.
-- **M arrivals:** gaps come from the cumulative Poisson table with mean = 1 / lambda, one customer per row until the cumulative probability reaches 1.
-- **G arrivals:** chosen distribution, with the number of customers you enter (default 20).
-- **Service times** are rounded to whole minutes.
-- **Utilization** (counter table and chart) = counter's service time / total service time of all counters.
+- **Arrivals:** M models use exponential gaps (Poisson arrivals); G models use the chosen distribution.
+- **Number of customers:** M models use one per cumulative Poisson table row until the probability reaches 1; G models use the number you enter (default 20).
+- **Service times** are not rounded.
+- **Utilization** (counter table and chart) = counter busy time / total simulation time.

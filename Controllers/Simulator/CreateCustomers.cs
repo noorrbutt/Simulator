@@ -12,6 +12,7 @@ namespace QueuingModelSimulator.Controllers
         {
             Random random = new Random();
 
+            // M models: one customer per Poisson table row, until the cumulative probability reaches 1
             List<double> table = new List<double>();
             int count = Customers ?? 20;
             if (useTable)
@@ -42,30 +43,14 @@ namespace QueuingModelSimulator.Controllers
                 level[i] = random.Next(1, Levels + 1);
                 if (i > 0)
                 {
-                    double g = 0;
-                    if (useTable)
-                    {
-                        double u = random.NextDouble();
-                        int row = 0;
-                        while (row < table.Count && !(u <= table[row])) row++;
-                        if (row == table.Count)
-                        {
-                            row = table.Count - 1;
-                        }
-                        g = row;
-                    }
-                    else
-                    {
-                        g = RandomTime(ArrivalDist, lambda, arrivalVar, random);
-                    }
+                    // for M models this is exponential, which gives Poisson arrivals
+                    double g = RandomTime(ArrivalDist, lambda, arrivalVar, random);
                     gap[i] = g;
                     time += g;
                 }
                 arrival[i] = time;
 
-                double duration = RandomTime(ServiceDist, mu, serviceVar, random);
-                // whole minutes, as in the class table
-                service[i] = Math.Round(duration, MidpointRounding.AwayFromZero);
+                service[i] = RandomTime(ServiceDist, mu, serviceVar, random);
             }
         }
     }

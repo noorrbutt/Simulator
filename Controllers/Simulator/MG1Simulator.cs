@@ -5,12 +5,12 @@ namespace QueuingModelSimulator.Controllers
     // M/G/1 simulator
     public partial class QueueController : Controller
     {
-        // Arrivals: cumulative Poisson table (M).
+        // Arrivals: exponential gaps (M). The Poisson table sets the number of customers.
         // Service: chosen distribution (G).
         private void SimulateMG1(int? Customers, double? A1, double? A2, double? S1, double? S2, string ServiceDist, string Priority, int Levels)
         {
             int servers = 1;                       // single server
-            bool useTable = true;                 // M arrivals use the Poisson table
+            bool useTable = true;                 // count comes from the Poisson table
 
             // step 1: check inputs, create the customers and serve them (see RunSimulation.cs)
             double lambda, mu, arrivalVar, serviceVar;

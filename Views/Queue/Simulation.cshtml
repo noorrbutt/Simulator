@@ -106,10 +106,6 @@ var busyOfTime = (double[])ViewData["BusyOfTime"];
         <tr><td>Server utilization (rho)</td><td>@(((double)ViewData["Rho"] * 100).ToString("F1"))%</td>@foreach (var x in runs) { <td>@((utilization[x.Run] * 100).ToString("F1"))%</td> }</tr>
     </table>
     <p class="small mb-0 mt-2">@(stable ? "The formula is for a long run, one shared line and no priority, so a short simulation will differ." : (string)ViewData["Message"])</p>
-    @if (model[0] == 'm')
-    {
-        <p class="small mb-0">The class table draws whole-minute arrival gaps with an average of 1 / lambda minutes, so results can differ from the formula.</p>
-    }
 </div>
 @if (pr)
 {
