@@ -65,9 +65,9 @@
         if (model == "mm1")
         {
             rows.Add(("Lq", "ρ² / (1 − ρ)", $"{N(rho)}² / (1 − {N(rho)})", N(lq)));
-            rows.Add(("L", "ρ / (1 − ρ)", $"{N(rho)} / (1 − {N(rho)})", N(l)));
-            rows.Add(("Wq", "ρ / (μ − λ)", $"{N(rho)} / ({N(mu)} − {N(lambda)})", N(wq)));
-            rows.Add(("W", "1 / (μ − λ)", $"1 / ({N(mu)} − {N(lambda)})", N(w)));
+            rows.Add(("Wq", "Lq / λ", $"{N(lq)} / {N(lambda)}", N(wq)));
+            rows.Add(("W", "Wq + 1 / μ", $"{N(wq)} + 1 / {N(mu)}", N(w)));
+            rows.Add(("L", "λ × W", $"{N(lambda)} × {N(w)}", N(l)));
         }
         else
         {

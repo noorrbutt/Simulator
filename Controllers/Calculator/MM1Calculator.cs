@@ -47,10 +47,10 @@ namespace QueuingModelSimulator.Controllers
                     stable = true;
                     p0 = 1 - rho;
                     probWait = rho;
-                    l = rho / (1 - rho);
                     lq = rho * rho / (1 - rho);
-                    w = 1 / (mu - lambda);
-                    wq = rho / (mu - lambda);
+                    wq = lq / lambda;
+                    w = wq + 1 / mu;
+                    l = lambda * w;
                 }
             }
 
