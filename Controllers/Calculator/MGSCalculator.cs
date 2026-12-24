@@ -6,14 +6,14 @@ namespace QueuingModelSimulator.Controllers
     public partial class QueueController : Controller
     {
         // Arrivals: exponential only (M).  Service: chosen distribution (G).
-        private void CalculateMGS(double? A1, double? A2, double? S1, double? S2, int? Servers, string ExpMode, string ServiceDist, string ServiceFormat)
+        private void CalculateMGS(double? A1, double? A2, double? S1, double? S2, int? Servers, string ArrivalMode, string ServiceMode, string ServiceDist, string ServiceFormat)
         {
             int servers = Math.Clamp(Servers ?? 0, 0, 200);   // number typed by the user
             double lambda = 0, mu = 0, arrivalVar = 0, serviceVar = 0;
 
             // step 1: rate and variance from the typed values
-            ReadCalculatorTime(A1, A2, "exponential", "params", ExpMode, ref lambda, ref arrivalVar);
-            ReadCalculatorTime(S1, S2, ServiceDist, ServiceFormat, ExpMode, ref mu, ref serviceVar);
+            ReadCalculatorTime(A1, A2, "exponential", "params", ArrivalMode, ref lambda, ref arrivalVar);
+            ReadCalculatorTime(S1, S2, ServiceDist, ServiceFormat, ServiceMode, ref mu, ref serviceVar);
 
             // step 2: the M/G/S formulas (below)
             double? p0, probWait;

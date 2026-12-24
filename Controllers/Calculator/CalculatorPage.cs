@@ -10,7 +10,8 @@ namespace QueuingModelSimulator.Controllers
         public IActionResult CalculatorPage()
         {
             ViewData["Model"] = "mm1";
-            ViewData["ExpMode"] = "time";
+            ViewData["ArrivalMode"] = "time";
+            ViewData["ServiceMode"] = "time";
             ViewData["ArrivalDist"] = "exponential";
             ViewData["ServiceDist"] = "gamma";
             ViewData["ArrivalFormat"] = "params";
@@ -22,7 +23,7 @@ namespace QueuingModelSimulator.Controllers
 
         [HttpPost]
         public IActionResult Calculator(double? A1, double? A2, double? S1, double? S2, int? Servers,
-            string Model = "mm1", string ExpMode = "time",
+            string Model = "mm1", string ArrivalMode = "time", string ServiceMode = "time",
             string ArrivalDist = "exponential", string ServiceDist = "gamma",
             string ArrivalFormat = "params", string ServiceFormat = "params",
             string Unit = "min", string ShowUnit = "same")
@@ -35,7 +36,8 @@ namespace QueuingModelSimulator.Controllers
 
             // keep what was typed, so the form shows it again
             ViewData["Model"] = model;
-            ViewData["ExpMode"] = ExpMode;
+            ViewData["ArrivalMode"] = ArrivalMode;
+            ViewData["ServiceMode"] = ServiceMode;
             ViewData["ArrivalDist"] = ArrivalDist;
             ViewData["ServiceDist"] = ServiceDist;
             ViewData["ArrivalFormat"] = ArrivalFormat;
@@ -51,27 +53,27 @@ namespace QueuingModelSimulator.Controllers
             // each model has its own file in this folder
             if (model == "mm1")
             {
-                CalculateMM1(A1, A2, S1, S2, ExpMode);
+                CalculateMM1(A1, A2, S1, S2, ArrivalMode, ServiceMode);
             }
             else if (model == "mms")
             {
-                CalculateMMS(A1, A2, S1, S2, Servers, ExpMode);
+                CalculateMMS(A1, A2, S1, S2, Servers, ArrivalMode, ServiceMode);
             }
             else if (model == "mg1")
             {
-                CalculateMG1(A1, A2, S1, S2, ExpMode, ServiceDist, ServiceFormat);
+                CalculateMG1(A1, A2, S1, S2, ArrivalMode, ServiceMode, ServiceDist, ServiceFormat);
             }
             else if (model == "gg1")
             {
-                CalculateGG1(A1, A2, S1, S2, ExpMode, ArrivalDist, ArrivalFormat, ServiceDist, ServiceFormat);
+                CalculateGG1(A1, A2, S1, S2, ArrivalMode, ServiceMode, ArrivalDist, ArrivalFormat, ServiceDist, ServiceFormat);
             }
             else if (model == "ggs")
             {
-                CalculateGGS(A1, A2, S1, S2, Servers, ExpMode, ArrivalDist, ArrivalFormat, ServiceDist, ServiceFormat);
+                CalculateGGS(A1, A2, S1, S2, Servers, ArrivalMode, ServiceMode, ArrivalDist, ArrivalFormat, ServiceDist, ServiceFormat);
             }
             else if (model == "mgs")
             {
-                CalculateMGS(A1, A2, S1, S2, Servers, ExpMode, ServiceDist, ServiceFormat);
+                CalculateMGS(A1, A2, S1, S2, Servers, ArrivalMode, ServiceMode, ServiceDist, ServiceFormat);
             }
 
             return View();

@@ -32,8 +32,11 @@
             </select>
         </div>
     }
-    <input type="hidden" name="ExpMode" id="ExpMode" value="@ViewData["ExpMode"]" />
-    <button type="button" id="mode" class="btn btn-secondary w-100 mt-3" onclick="flip()"></button>
+    @foreach (var side in new[] { "Arrival", "Service" })
+    {
+        <input type="hidden" name="@(side)Mode" id="@(side)Mode" value="@ViewData[side + "Mode"]" />
+        <button type="button" id="@(side)Flip" class="btn btn-secondary w-100 mt-3" onclick="flip('@side')"></button>
+    }
     <p id="info" class="mt-2"></p>
     @foreach (var (name, value) in new[] { ("A1", (double?)ViewData["A1"]), ("A2", (double?)ViewData["A2"]), ("S1", (double?)ViewData["S1"]), ("S2", (double?)ViewData["S2"]), ("Servers", (double?)(int?)ViewData["Servers"]) })
     {
@@ -65,14 +68,14 @@ else if (ViewData["HasResult"] != null)
     function show(clear) {
         const model = $("Model").value;
         const general = { Arrival: model[0] == "g", Service: model[1] == "g" };
-        const rates = $("ExpMode").value == "rate";
-        let anyExp = false;
         for (const side of ["Arrival", "Service"]) {
             const p = side[0];
             const dist = general[side] ? $(side + "Dist").value : "exponential";
             const format = $(side + "Format").value;
             const exp = dist == "exponential";
-            anyExp = anyExp || exp;
+            const rates = $(side + "Mode").value == "rate";
+            $(side + "Flip").style.display = exp ? "" : "none";
+            $(side + "Flip").textContent = side + " input: " + (rates ? "Rate - click to switch to Time" : "Time - click to switch to Rate");
             vis(side + "Dist", general[side]);
             vis(side + "Format", !exp);
             let labels;
@@ -87,14 +90,18 @@ else if (ViewData["HasResult"] != null)
             vis(p + "2", labels.length == 2);
         }
         vis("Servers", model[2] == "s");
-        $("mode").style.display = anyExp ? "" : "none";
-        $("mode").textContent = rates ? "Input mode: Rates (lambda, mu) - click to switch to Times" : "Input mode: Times (E[A], E[S]) - click to switch to Rates";
         $("info").textContent = { mm1: "Poisson arrivals, exponential service, one server.", mms: "Poisson arrivals, exponential service, c servers.",
             mg1: "Poisson arrivals, general service.", gg1: "General arrivals and service (Marchal's approximation).",
             mgs: "Poisson arrivals, general service, c servers.", ggs: "General arrivals and service, c servers." }[model];
         if (clear) document.querySelectorAll("input[type=number]").forEach(e => e.value = "");
     }
-    function flip() { $("ExpMode").value = $("ExpMode").value == "rate" ? "time" : "rate"; show(true); }
+    // switches one side between rate and time, and clears only that side's boxes
+    function flip(side) {
+        const mode = $(side + "Mode");
+        mode.value = mode.value == "rate" ? "time" : "rate";
+        for (const n of [1, 2]) document.querySelector("[name=" + side[0] + n + "]").value = "";
+        show(false);
+    }
     // Fills every visible box with valid random values (utilization stays between 0.4 and 0.9)
     function randomFill() {
         const rand = (min, max) => min + Math.random() * (max - min);
@@ -111,7 +118,7 @@ else if (ViewData["HasResult"] != null)
             const dist = general[side] ? $(side + "Dist").value : "exponential";
             const format = $(side + "Format").value;
             let a = mean, b = null;
-            if (dist == "exponential") a = $("ExpMode").value == "rate" ? 1 / mean : mean;
+            if (dist == "exponential") a = $(side + "Mode").value == "rate" ? 1 / mean : mean;
             else if (format == "cv") b = rand(0.1, 1);
             else if (format == "var") b = mean * mean * rand(0.1, 1);
             else if (dist == "gamma") { a = Math.floor(rand(2, 6)); b = mean / a; }
