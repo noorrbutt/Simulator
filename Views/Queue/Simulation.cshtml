@@ -159,16 +159,16 @@ var busyOfTime = (double[])ViewData["BusyOfTime"];
 
 <div class="box table-responsive"><h6 class="fw-bold">How the simulation values were calculated (@runs[shownRun].Name.ToLower())</h6>
     <table class="table table-sm mb-0">
-        <tr><th>Value</th><th>Formula</th><th>With numbers</th><th>Result</th></tr>
+        <tr><th>Value</th><th>Result</th></tr>
         @if (count > 1)
         {
-            <tr><td>Avg inter-arrival (@unit)</td><td>sum of inter-arrival times / (customers − 1)</td><td>@T(avgGap * (count - 1)) / @(count - 1)</td><td>@T(avgGap)</td></tr>
+            <tr><td>Avg inter-arrival (@unit)</td><td>@T(avgGap)</td></tr>
         }
-        <tr><td>Avg service (@unit)</td><td>sum of service times / customers</td><td>@T(service.Sum()) / @count</td><td>@T(service.Sum() / count)</td></tr>
-        <tr><td>Wq (@unit)</td><td>total waiting time / customers</td><td>@T(simWq[shownRun] * count) / @count</td><td>@T(simWq[shownRun])</td></tr>
-        <tr><td>W (@unit)</td><td>total time in system / customers</td><td>@T(simW[shownRun] * count) / @count</td><td>@T(simW[shownRun])</td></tr>
-        <tr><td>Lq</td><td>total waiting time / total simulation time</td><td>@T(simWq[shownRun] * count) / @T(total)</td><td>@simLq[shownRun].ToString("F4")</td></tr>
-        <tr><td>L</td><td>total time in system / total simulation time</td><td>@T(simW[shownRun] * count) / @T(total)</td><td>@simL[shownRun].ToString("F4")</td></tr>
+        <tr><td>Avg service (@unit)</td><td>@T(service.Sum() / count)</td></tr>
+        <tr><td>Wq (@unit)</td><td>@T(simWq[shownRun])</td></tr>
+        <tr><td>W (@unit)</td><td>@T(simW[shownRun])</td></tr>
+        <tr><td>Lq</td><td>@simLq[shownRun].ToString("F4")</td></tr>
+        <tr><td>L</td><td>@simL[shownRun].ToString("F4")</td></tr>
     </table>
 </div>
 

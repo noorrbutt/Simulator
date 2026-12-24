@@ -1,5 +1,5 @@
 @{
-    // Only displays the formulas. The results are calculated in Controllers/Calculator.
+    // Only displays the model values. The results are calculated in Controllers/Calculator.
     var model = (string)ViewData["Model"];
     var unit = (string)ViewData["TimeUnit"];
     var k = (double)ViewData["K"];
@@ -18,86 +18,66 @@
     var w = D("W") * k;
     var multi = model[2] == 's';
 
-    var rows = new List<(string Name, string Formula, string Values, string Result)>
+    var rows = new List<(string Name, string Result)>
     {
-        ("Arrival rate λ (per " + unit + ")", "1 / mean inter-arrival time", "1 / " + N(1 / lambda), N(lambda)),
-        ("Service rate μ (per " + unit + ", per server)", "1 / mean service time", "1 / " + N(1 / mu), N(mu)),
-        ("Utilization ρ", multi ? "λ / (c μ)" : "λ / μ", multi ? $"{N(lambda)} / ({c} × {N(mu)})" : $"{N(lambda)} / {N(mu)}", N(rho)),
-        ("Idle proportion", "1 − ρ", $"1 − {N(rho)}", N(1 - rho))
+        ("Arrival rate λ (per " + unit + ")", N(lambda)),
+        ("Service rate μ (per " + unit + ", per server)", N(mu)),
+        ("Utilization ρ", N(rho)),
+        ("Idle proportion", N(1 - rho))
     };
-    rows.Add(("Inter-arrival variance (" + unit + "²)", "Ca² / λ²", $"{N(ca2)} / {N(lambda)}²", N(ca2 / (lambda * lambda))));
-    rows.Add(("Service variance (" + unit + "²)", "Cs² / μ²", $"{N(cs2)} / {N(mu)}²", N(cs2 / (mu * mu))));
     if (model[0] == 'g')
     {
-        rows.Add(("Ca²", "inter-arrival variance × λ²", $"{N(ca2 / (lambda * lambda))} × {N(lambda)}²", N(ca2)));
+        rows.Add(("Ca²", N(ca2)));
     }
     if (model[1] == 'g')
     {
-        rows.Add(("Cs²", "service variance × μ²", $"{N(cs2 / (mu * mu))} × {N(mu)}²", N(cs2)));
+        rows.Add(("Cs²", N(cs2)));
     }
 
     if (multi)
     {
-        var a = lambda / mu;
-        var sum = D("ErlangSum");
-        var last = D("ErlangLast");
-        var p0 = (double)ViewData["P0"];
-        var pw = (double)ViewData["ProbWait"];
-        var base_ = D("WqMMc") * k;
-        rows.Add(("Offered load a", "λ / μ", $"{N(lambda)} / {N(mu)}", N(a)));
-        rows.Add(("P0", "1 / [ Σ(n = 0 to c−1) aⁿ/n! + aᶜ / (c! (1 − ρ)) ]", $"1 / [ {N(sum)} + {N(last)} ]", N(p0)));
-        rows.Add(("P(customer waits)", "P0 × aᶜ / (c! (1 − ρ))", $"{N(p0)} × {N(last)}", N(pw)));
-        rows.Add((model == "mms" ? "Wq" : "Wq of M/M/c", "P(wait) / (c μ − λ)", $"{N(pw)} / ({c} × {N(mu)} − {N(lambda)})", N(base_)));
-        if (model == "mgs")
+        rows.Add(("Offered load a", N(lambda / mu)));
+        rows.Add(("P0", N((double)ViewData["P0"])));
+        rows.Add(("P(customer waits)", N((double)ViewData["ProbWait"])));
+        rows.Add((model == "mms" ? "Wq" : "Wq of M/M/c", N(D("WqMMc") * k)));
+        if (model == "mgs" || model == "ggs")
         {
-            rows.Add(("Wq (Allen-Cunneen, approximate)", "Wq(M/M/c) × (1 + Cs²) / 2", $"{N(base_)} × (1 + {N(cs2)}) / 2", N(wq)));
+            rows.Add(("Wq (Allen-Cunneen, approximate)", N(wq)));
         }
-        if (model == "ggs")
-        {
-            rows.Add(("Wq (Allen-Cunneen, approximate)", "Wq(M/M/c) × (Ca² + Cs²) / 2", $"{N(base_)} × ({N(ca2)} + {N(cs2)}) / 2", N(wq)));
-        }
-        rows.Add(("Lq", "λ × Wq", $"{N(lambda)} × {N(wq)}", N(lq)));
-        rows.Add(("W", "Wq + 1 / μ", $"{N(wq)} + 1 / {N(mu)}", N(w)));
-        rows.Add(("L", "λ × W", $"{N(lambda)} × {N(w)}", N(l)));
+        rows.Add(("Lq", N(lq)));
+        rows.Add(("W", N(w)));
+        rows.Add(("L", N(l)));
     }
     else
     {
-        rows.Add(("P0", "1 − ρ", $"1 − {N(rho)}", N(1 - rho)));
-        rows.Add(("P(customer waits)", "ρ", N(rho), N(rho)));
+        rows.Add(("P0", N(1 - rho)));
+        rows.Add(("P(customer waits)", N(rho)));
         if (model == "mm1")
         {
-            rows.Add(("Lq", "ρ² / (1 − ρ)", $"{N(rho)}² / (1 − {N(rho)})", N(lq)));
-            rows.Add(("Wq", "Lq / λ", $"{N(lq)} / {N(lambda)}", N(wq)));
-            rows.Add(("W", "Wq + 1 / μ", $"{N(wq)} + 1 / {N(mu)}", N(w)));
-            rows.Add(("L", "λ × W", $"{N(lambda)} × {N(w)}", N(l)));
+            rows.Add(("Lq", N(lq)));
+            rows.Add(("Wq", N(wq)));
+        }
+        else if (model == "mg1")
+        {
+            rows.Add(("Lq (Pollaczek-Khinchine)", N(lq)));
+            rows.Add(("Wq", N(wq)));
         }
         else
         {
-            if (model == "mg1")
-            {
-                var variance = cs2 / (mu * mu);
-                rows.Add(("Lq (Pollaczek-Khinchine)", "(λ² σs² + ρ²) / (2 (1 − ρ)), σs² = service variance",
-                    $"({N(lambda)}² × {N(variance)} + {N(rho)}²) / (2 × (1 − {N(rho)}))", N(lq)));
-                rows.Add(("Wq", "Lq / λ", $"{N(lq)} / {N(lambda)}", N(wq)));
-            }
-            else
-            {
-                rows.Add(("Wq (Marchal, approximate)", "ρ² (1 + Cs²)(Ca² + ρ² Cs²) / (2 λ (1 − ρ)(1 + ρ² Cs²))",
-                    $"{N(rho)}² × (1 + {N(cs2)}) × ({N(ca2)} + {N(rho)}² × {N(cs2)}) / (2 × {N(lambda)} × (1 − {N(rho)}) × (1 + {N(rho)}² × {N(cs2)}))", N(wq)));
-                rows.Add(("Lq", "λ × Wq", $"{N(lambda)} × {N(wq)}", N(lq)));
-            }
-            rows.Add(("W", "Wq + 1 / μ", $"{N(wq)} + 1 / {N(mu)}", N(w)));
-            rows.Add(("L", "λ × W", $"{N(lambda)} × {N(w)}", N(l)));
+            rows.Add(("Wq (Marchal, approximate)", N(wq)));
+            rows.Add(("Lq", N(lq)));
         }
+        rows.Add(("W", N(w)));
+        rows.Add(("L", N(l)));
     }
 }
 <div class="box table-responsive mt-3">
     <h6 class="fw-bold">How the model values were calculated</h6>
     <table class="table table-sm mb-0">
-        <tr><th>Value</th><th>Formula</th><th>With numbers</th><th>Result</th></tr>
+        <tr><th>Value</th><th>Result</th></tr>
         @foreach (var row in rows)
         {
-            <tr><td>@row.Name</td><td>@row.Formula</td><td>@row.Values</td><td class="fw-bold">@row.Result</td></tr>
+            <tr><td>@row.Name</td><td class="fw-bold">@row.Result</td></tr>
         }
     </table>
     <p class="small mb-0 mt-2">Times are in @unit. Numbers are rounded to 4 decimals.</p>
